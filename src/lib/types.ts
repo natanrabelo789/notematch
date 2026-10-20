@@ -47,6 +47,8 @@ export interface RecommendationRequest {
   budgetRange: BudgetRange;
   /** Optional free-text description; parsed when structured fields are incomplete. */
   query?: string;
+  /** Supplied by the LLM layer; falls back to keyword inference when absent. */
+  category?: NotebookCategory;
 }
 
 export interface RecommendationResponse {
@@ -92,3 +94,7 @@ export interface LeadData {
 export interface ComparedNotebook extends Notebook {
   index: number;
 }
+
+// Type-only re-export: erased at compile time, so it creates no import cycle
+// with src/lib/llm/types.ts (which imports BudgetRange/NotebookCategory here).
+export type { LLMExtraction } from "./llm/types";

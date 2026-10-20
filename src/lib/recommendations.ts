@@ -128,7 +128,7 @@ export function generateRecommendations(
   catalog: Notebook[] = NOTEBOOK_CATALOG
 ): RecommendationResponse {
   const { usage, brand, budgetRange } = request;
-  const category = inferCategory(usage);
+  const category = request.category ?? inferCategory(usage);
 
   let filtered = catalog.filter(
     (item) =>

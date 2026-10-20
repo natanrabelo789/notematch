@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
+import { translateNaturalLanguage } from "@/lib/llm";
 import { fetchNotebookCatalog } from "@/lib/notebooks";
-import { parseNaturalLanguage, UNCLEAR_INTENT_MESSAGE } from "@/lib/nl";
+import { parseBudgetRange, UNCLEAR_INTENT_MESSAGE } from "@/lib/nl";
 import {
   formatBudgetLabel,
   generateRecommendations,
-  hasClearUsageIntent,
 } from "@/lib/recommendations";
 import type { BudgetRange, RecommendationRequest } from "@/lib/types";
 
@@ -20,16 +20,7 @@ export async function POST(request: Request) {
     const queryText = body.query?.trim() || "";
     const queryDriven = queryText.length > 0;
 
-    const parsed = queryDriven ? parseNaturalLanguage(queryText) : null;
-
-    const usage = (body.usage?.trim() || parsed?.usage || "").trim();
-    const budgetRange =
-      (body.budgetRange && VALID_BUDGETS.includes(body.budgetRange)
-        ? body.budgetRange
-        : null) ??
-      parsed?.budgetRange ??
-      null;
-    const brand = body.brand?.trim() || parsed?.brand || undefined;
+    const usage = (body.usage?.trim() || queryText).trim();
 
     if (!usage) {
       return NextResponse.json(
@@ -41,9 +32,14 @@ export async function POST(request: Request) {
       );
     }
 
-    // Only recommend when usage maps to a concrete notebook category.
+    // Understanding step: LLM when a provider is configured, rule-based otherwise.
+    const extraction = await translateNaturalLanguage(
+      queryDriven ? queryText : usage
+    );
+
+    // Only recommend when the input maps to a concrete notebook category.
     // Applies to both the free-text query path and the structured form usage field.
-    if (!hasClearUsageIntent(usage)) {
+    if (!extraction.intentClear) {
       return NextResponse.json(
         {
           error: UNCLEAR_INTENT_MESSAGE,
@@ -53,6 +49,17 @@ export async function POST(request: Request) {
         { status: 422 }
       );
     }
+
+    const explicitBudget =
+      body.budgetRange && VALID_BUDGETS.includes(body.budgetRange)
+        ? body.budgetRange
+        : null;
+    const brand = body.brand?.trim() || extraction.brand || undefined;
+
+    // An explicit budget always wins; only free-text input may have it inferred,
+    // so the structured form still has to send its own faixa.
+    const budgetRange =
+      explicitBudget ?? (queryDriven ? extraction.budgetRange : null);
 
     if (!budgetRange || !VALID_BUDGETS.includes(budgetRange)) {
       return NextResponse.json(
@@ -65,26 +72,33 @@ export async function POST(request: Request) {
 
     const result = generateRecommendations(
       {
-        usage,
+        usage: extraction.usage || usage,
         brand,
         budgetRange,
+        category: extraction.category ?? undefined,
       },
       catalog
     );
 
+    const budgetDetected =
+      Boolean(explicitBudget) || parseBudgetRange(usage) !== null;
+
     const interpretationParts = [
       `Perfil: ${result.category}`,
       `orçamento ${formatBudgetLabel(budgetRange)}${
-        parsed && !parsed.budgetDetected ? " (assumido)" : ""
+        budgetDetected ? "" : " (assumido)"
       }`,
     ];
     if (brand) interpretationParts.push(`marca ${brand}`);
+    interpretationParts.push(
+      `modelo: ${extraction.source === "llm" ? "llm" : "regras"}`
+    );
 
     return NextResponse.json({
       ...result,
       catalogSource: source,
-      budgetDetected: parsed?.budgetDetected ?? Boolean(body.budgetRange),
-      brandDetected: parsed?.brandDetected ?? Boolean(body.brand?.trim()),
+      budgetDetected,
+      brandDetected: Boolean(brand),
       interpretation: interpretationParts.join(" · "),
     });
   } catch {

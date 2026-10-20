@@ -213,4 +213,15 @@ describe("generateRecommendations", () => {
     expect(result.recommendations.length).toBeGreaterThan(0);
     expect(result.recommendations.length).toBeLessThanOrEqual(3);
   });
+
+  it("uses an explicit category (from the LLM layer) instead of keyword inference", () => {
+    const result = generateRecommendations(
+      { usage: "jogos", category: "design", budgetRange: "acima-6000" },
+      CATALOG
+    );
+    expect(result.category).toBe("design");
+    expect(
+      result.recommendations.every((n) => n.categories.includes("design"))
+    ).toBe(true);
+  });
 });
