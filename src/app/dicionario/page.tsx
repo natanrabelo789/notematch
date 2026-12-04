@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Footer from "@/components/Footer";
+import Header from "@/components/Header";
 import { GLOSSARY_TERMS } from "@/lib/glossary";
 
 export const metadata: Metadata = {
@@ -10,87 +12,44 @@ export const metadata: Metadata = {
 
 export default function DicionarioPage() {
   return (
-    <main>
-      <section className="hero">
-        <div className="container">
-          <p style={{ marginBottom: "16px" }}>
-            <Link
-              href="/"
-              style={{
-                color: "var(--color-text-secondary)",
-                textDecoration: "none",
-                fontSize: ".95rem",
-              }}
-            >
-              &larr; Voltar para o NoteMatch
+    <>
+      <Header activePage="dicionario" />
+      <main id="topo" className="nm-main">
+        <section className="nm-page-header">
+          <div>
+            <Link href="/" className="nm-back-link">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                arrow_back
+              </span>
+              <span>Voltar ao guia de notebooks</span>
             </Link>
+          </div>
+          <h1 className="nm-page-title">Dicionário de Termos</h1>
+          <p className="nm-page-subtitle">
+            Explicamos os termos técnicos de notebooks em português simples, com
+            comparações do dia a dia para você comprar sem dúvidas.
           </p>
+        </section>
 
-          <h1>Dicionário de Termos</h1>
-          <p
-            style={{
-              fontSize: "1.05rem",
-              color: "var(--color-text-secondary)",
-              maxWidth: "70ch",
-              margin: "0 0 var(--space-32)",
-            }}
-          >
-            Guia simples e direto para entender o que significam as palavras
-            técnicas que aparecem na hora de escolher um notebook — sem precisar
-            ser especialista.
-          </p>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-              gap: "20px",
-            }}
-          >
-            {GLOSSARY_TERMS.map((item) => (
-              <article
-                key={item.term}
-                style={{
-                  background: "var(--color-surface)",
-                  borderRadius: "12px",
-                  padding: "24px",
-                  border: "1px solid var(--color-border, rgba(0, 0, 0, 0.08))",
-                }}
-              >
-                <span
-                  style={{
-                    display: "inline-block",
-                    fontSize: ".75rem",
-                    fontWeight: 600,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.04em",
-                    color: "var(--color-text-secondary)",
-                    marginBottom: "8px",
-                  }}
-                >
+        <section className="nm-dict-grid" aria-label="Lista de termos">
+          {GLOSSARY_TERMS.map((item) => (
+            <article key={item.term} className="nm-dict-card">
+              <header className="nm-dict-card-header">
+                <h2 className="nm-dict-term">{item.term}</h2>
+                <span className="nm-brand-pill" role="status">
                   {item.category}
                 </span>
-                <h2 style={{ fontSize: "1.15rem", margin: "0 0 10px" }}>
-                  {item.term}
-                </h2>
-                <p style={{ margin: "0 0 12px", lineHeight: 1.6 }}>
-                  {item.simpleSummary}
-                </p>
-                <p
-                  style={{
-                    margin: 0,
-                    fontSize: ".9rem",
-                    color: "var(--color-text-secondary)",
-                    lineHeight: 1.5,
-                  }}
-                >
-                  <strong>Na prática:</strong> {item.example}
-                </p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-    </main>
+              </header>
+              <p className="nm-dict-summary">{item.simpleSummary}</p>
+              <div className="nm-dict-example">
+                <span className="nm-dict-example-label">Na prática</span>
+                <p className="nm-dict-example-text">{item.example}</p>
+              </div>
+            </article>
+          ))}
+        </section>
+      </main>
+      <Footer />
+    </>
   );
 }

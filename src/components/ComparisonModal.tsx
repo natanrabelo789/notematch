@@ -31,7 +31,7 @@ export default function ComparisonModal({
 
   return (
     <div
-      className="comparison-modal active"
+      className="nm-modal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -39,41 +39,41 @@ export default function ComparisonModal({
       aria-modal="true"
       aria-labelledby="comparison-title"
     >
-      <div className="comparison-content">
-        <div className="comparison-header">
-          <h2 id="comparison-title" style={{ margin: 0 }}>
+      <div className="nm-modal-card">
+        <div className="nm-modal-header">
+          <h2 id="comparison-title" className="nm-modal-title">
             Diferenças entre os perfis recomendados
           </h2>
           <button
             type="button"
-            className="comparison-close"
+            className="nm-modal-close"
             onClick={onClose}
             aria-label="Fechar comparação"
           >
-            &times;
+            <span className="material-symbols-outlined" aria-hidden="true">
+              close
+            </span>
           </button>
         </div>
-        <div className="comparison-body">
-          <div className="toggle-differences">
+        <div className="nm-modal-body">
+          <label htmlFor="showDifferencesOnly" className="nm-diff-toggle">
             <input
               type="checkbox"
               id="showDifferencesOnly"
               checked={showDifferencesOnly}
               onChange={(e) => setShowDifferencesOnly(e.target.checked)}
             />
-            <label htmlFor="showDifferencesOnly" className="inline-label">
-              Mostrar apenas diferenças
-            </label>
-          </div>
-          <div className="comparison-table-wrapper">
-            <table className="comparison-table">
+            <span>Mostrar apenas diferenças</span>
+          </label>
+          <div className="nm-compare-table-wrap">
+            <table className="nm-compare-table">
               <thead>
                 <tr>
                   <th>Especificação</th>
                   {notebooks.map((nb) => (
                     <th key={nb.index}>
-                      <div className="comparison-product-name">{nb.name}</div>
-                      <div className="comparison-product-brand">{nb.brand}</div>
+                      <span className="nm-brand-pill">{nb.brand}</span>
+                      <div className="nm-compare-col-title">{nb.name}</div>
                     </th>
                   ))}
                 </tr>

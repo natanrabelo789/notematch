@@ -2,13 +2,13 @@ import Link from "next/link";
 
 export default function Footer() {
   return (
-    <footer>
-      <div className="container">
-        <p>
+    <footer className="nm-footer">
+      <div className="nm-footer-inner">
+        <p className="nm-footer-copy">
           &copy; 2026 NoteMatch. Recomendações editoriais para ajudar você a
           escolher o notebook certo para o seu perfil.
         </p>
-        <p style={{ fontSize: ".85rem", opacity: 0.85, marginTop: "8px" }}>
+        <p className="nm-footer-note">
           Como associado da Amazon, podemos receber comissão por compras
           qualificadas. As recomendações são editoriais e baseadas em perfil,
           orçamento e adequação; a disponibilidade e o preço podem variar na
@@ -17,34 +17,19 @@ export default function Footer() {
         {/* CERTAIN CONTENT disclaimer — Amazon Associates IP License §2(k).
             Required when Product Advertising Content from Amazon may be
             displayed. Official Brazilian Portuguese wording. */}
-        <p
-          style={{
-            fontSize: ".8rem",
-            opacity: 0.85,
-            marginTop: "8px",
-          }}
-        >
+        <p className="nm-footer-legal">
           CERTO CONTEÚDO QUE APARECE NESTE SITE VEM DA AMAZON. ESTE CONTEÚDO É
           FORNECIDO &ldquo;COMO ESTÁ&rdquo; E ESTÁ SUJEITO A ALTERAÇÃO OU REMOÇÃO
           A QUALQUER MOMENTO.
         </p>
-        <p style={{ fontSize: ".85rem", marginTop: "8px" }}>
-          <Link
-            href="/dicionario"
-            style={{
-              color: "var(--color-text-secondary)",
-              marginRight: "16px",
-            }}
-          >
+        <div className="nm-footer-links">
+          <Link href="/dicionario" className="nm-footer-link">
             Dicionário de Termos
           </Link>
-          <Link
-            href="/privacidade"
-            style={{ color: "var(--color-text-secondary)" }}
-          >
+          <Link href="/privacidade" className="nm-footer-link">
             Política de Privacidade
           </Link>
-        </p>
+        </div>
       </div>
     </footer>
   );
