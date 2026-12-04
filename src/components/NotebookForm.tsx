@@ -18,6 +18,28 @@ interface NotebookFormProps {
   loading: boolean;
 }
 
+const USAGE_PRESETS = [
+  {
+    label: "Excel, internet e vídeos",
+    value:
+      "Uso diário para Excel, planilhas, e-mails, navegar na internet e assistir vídeos",
+  },
+  {
+    label: "AutoCAD e projetos 3D",
+    value:
+      "Estudante de engenharia, vou usar AutoCAD, 3DS Max e programas de simulação",
+  },
+  {
+    label: "Photoshop e design",
+    value:
+      "Designer gráfico, trabalho com Photoshop, Illustrator e edição de fotos",
+  },
+  {
+    label: "Jogos",
+    value: "Quero jogar Fortnite, Valorant e outros jogos nas horas vagas",
+  },
+];
+
 export default function NotebookForm({ onSubmit, loading }: NotebookFormProps) {
   const [userType, setUserType] = useState<UserType>("myself");
   const [giftRecipient, setGiftRecipient] = useState("");
@@ -56,11 +78,20 @@ export default function NotebookForm({ onSubmit, loading }: NotebookFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="form-group">
-        <label>Quem vai usar o notebook?</label>
-        <div className="radio-group">
-          <div className="radio-option">
+    <form onSubmit={handleSubmit} className="nm-finder-form">
+      {/* Step 1: Who is it for */}
+      <div className="nm-step-group">
+        <div className="nm-step-header">
+          <span className="nm-step-badge tabular-nums" aria-hidden="true">
+            1
+          </span>
+          <label className="nm-step-title">Quem vai usar o notebook?</label>
+        </div>
+        <div className="nm-radio-grid-2">
+          <label
+            htmlFor="myself"
+            className={`nm-choice-card ${userType === "myself" ? "selected" : ""}`}
+          >
             <input
               type="radio"
               id="myself"
@@ -69,11 +100,12 @@ export default function NotebookForm({ onSubmit, loading }: NotebookFormProps) {
               checked={userType === "myself"}
               onChange={() => handleUserTypeChange("myself")}
             />
-            <label htmlFor="myself" className="inline-label">
-              Eu mesmo(a)
-            </label>
-          </div>
-          <div className="radio-option">
+            <span>Eu mesmo(a)</span>
+          </label>
+          <label
+            htmlFor="gift"
+            className={`nm-choice-card ${userType === "gift" ? "selected" : ""}`}
+          >
             <input
               type="radio"
               id="gift"
@@ -82,20 +114,20 @@ export default function NotebookForm({ onSubmit, loading }: NotebookFormProps) {
               checked={userType === "gift"}
               onChange={() => handleUserTypeChange("gift")}
             />
-            <label htmlFor="gift" className="inline-label">
-              Presente para alguém
-            </label>
-          </div>
+            <span>Presente para alguém</span>
+          </label>
         </div>
       </div>
 
       {isGift && (
-        <div className="form-group">
-          <label htmlFor="giftRecipient">Quem vai receber o presente?</label>
+        <div className="nm-step-group">
+          <label htmlFor="giftRecipient" className="nm-step-title">
+            Quem vai receber o presente?
+          </label>
           <input
             type="text"
             id="giftRecipient"
-            className="form-control"
+            className="nm-input"
             placeholder="Ex: Minha filha estudante de medicina"
             value={giftRecipient}
             onChange={(e) => setGiftRecipient(e.target.value)}
@@ -104,122 +136,188 @@ export default function NotebookForm({ onSubmit, loading }: NotebookFormProps) {
       )}
 
       {isGift && (
-        <div className="form-group">
-          <label>Além do notebook, precisa incluir acessórios?</label>
-          <div className="gift-accessories-grid">
-            {GIFT_ACCESSORIES.map((accessory) => (
-              <label
-                key={accessory}
-                className="budget-option accessory-label"
-                htmlFor={`acc-${accessory}`}
-              >
-                <input
-                  type="checkbox"
-                  id={`acc-${accessory}`}
-                  checked={giftAccessories.includes(accessory)}
-                  onChange={() => toggleAccessory(accessory)}
-                />
-                <span>{accessory}</span>
-              </label>
-            ))}
+        <div className="nm-step-group">
+          <label className="nm-step-title">
+            Além do notebook, precisa incluir acessórios?
+          </label>
+          <div className="nm-accessories-grid">
+            {GIFT_ACCESSORIES.map((accessory) => {
+              const checked = giftAccessories.includes(accessory);
+              return (
+                <label
+                  key={accessory}
+                  className={`nm-choice-card ${checked ? "selected" : ""}`}
+                  htmlFor={`acc-${accessory}`}
+                >
+                  <input
+                    type="checkbox"
+                    id={`acc-${accessory}`}
+                    checked={checked}
+                    onChange={() => toggleAccessory(accessory)}
+                  />
+                  <span>{accessory}</span>
+                </label>
+              );
+            })}
           </div>
-          <p className="budget-help">
+          <p className="nm-help-text">
             Essas opções aparecem apenas quando a compra for para presente.
           </p>
         </div>
       )}
 
-      <div className="form-group">
-        <label htmlFor="usage">Descreva como você vai usar o notebook</label>
+      {/* Step 2: Activity Description + Quick Picks */}
+      <div className="nm-step-group">
+        <div className="nm-step-header">
+          <span className="nm-step-badge tabular-nums" aria-hidden="true">
+            2
+          </span>
+          <label htmlFor="usage" className="nm-step-title">
+            Descreva como você vai usar o notebook
+          </label>
+        </div>
+        <p className="nm-help-text">
+          Toque em uma opção rápida abaixo ou escreva com suas palavras:
+        </p>
+        <div className="nm-presets-row">
+          {USAGE_PRESETS.map((preset) => {
+            const isSelected = usage === preset.value;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => setUsage(preset.value)}
+                className={`nm-preset-chip ${isSelected ? "selected" : ""}`}
+              >
+                {isSelected && (
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    check
+                  </span>
+                )}
+                <span>{preset.label}</span>
+              </button>
+            );
+          })}
+        </div>
         <textarea
           id="usage"
-          className="form-control"
-          placeholder={`Exemplos:
-- Estudante de engenharia, vou usar AutoCAD e programas de simulação
-- Gamer, quero jogar Fortnite, Valorant e The Witcher 3
-- Designer gráfico, trabalho com Photoshop e Illustrator
-- Uso básico para navegar na internet e assistir vídeos
-- Desenvolvedor de software, programo em Python e uso Docker`}
+          rows={3}
+          className="nm-textarea"
+          placeholder="Ex.: Uso básico para navegar na internet, usar Excel e assistir vídeos"
           required
           value={usage}
           onChange={(e) => setUsage(e.target.value)}
         />
-        <p className="budget-help">
+        <p className="nm-help-text">
           Seu perfil de uso pesa mais que a marca na recomendação final.
         </p>
       </div>
 
-      <div className="form-group">
-        <label htmlFor="brand">Preferência de marca (opcional)</label>
-        <select
-          id="brand"
-          className="form-control"
-          value={brand}
-          onChange={(e) => setBrand(e.target.value)}
-        >
-          <option value="">Sem preferência</option>
-          {BRANDS.map((b) => (
-            <option key={b} value={b}>
-              {b === "Apple" ? "Apple (MacBook)" : b}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="form-group">
-        <label>Faixa de orçamento</label>
-        <div className="budget-options">
-          <div className="budget-option">
-            <input
-              type="radio"
-              id="budget-1"
-              name="budgetRange"
-              value="ate-4000"
-              checked={budgetRange === "ate-4000"}
-              onChange={() => setBudgetRange("ate-4000")}
-            />
-            <label htmlFor="budget-1" className="inline-label">
-              Até R$ 4.000
+      {/* Step 3 & Step 4 Grid */}
+      <div className="nm-steps-3-4-grid">
+        {/* Step 3: Brand */}
+        <div className="nm-step-group nm-step-brand">
+          <div className="nm-step-header">
+            <span className="nm-step-badge tabular-nums" aria-hidden="true">
+              3
+            </span>
+            <label htmlFor="brand" className="nm-step-title">
+              Preferência de marca (opcional)
             </label>
           </div>
-          <div className="budget-option">
-            <input
-              type="radio"
-              id="budget-2"
-              name="budgetRange"
-              value="4000-6000"
-              checked={budgetRange === "4000-6000"}
-              onChange={() => setBudgetRange("4000-6000")}
-            />
-            <label htmlFor="budget-2" className="inline-label">
-              De R$ 4.000 a R$ 6.000
-            </label>
-          </div>
-          <div className="budget-option">
-            <input
-              type="radio"
-              id="budget-3"
-              name="budgetRange"
-              value="acima-6000"
-              checked={budgetRange === "acima-6000"}
-              onChange={() => setBudgetRange("acima-6000")}
-            />
-            <label htmlFor="budget-3" className="inline-label">
-              Acima de R$ 6.000
-            </label>
-          </div>
+          <select
+            id="brand"
+            className="nm-select"
+            value={brand}
+            onChange={(e) => setBrand(e.target.value)}
+          >
+            <option value="">Sem preferência</option>
+            {BRANDS.map((b) => (
+              <option key={b} value={b}>
+                {b === "Apple" ? "Apple (MacBook)" : b}
+              </option>
+            ))}
+          </select>
         </div>
-        <p className="budget-help">
-          As recomendações exibidas respeitam a faixa selecionada.
-        </p>
+
+        {/* Step 4: Budget */}
+        <div className="nm-step-group nm-step-budget">
+          <div className="nm-step-header">
+            <span className="nm-step-badge tabular-nums" aria-hidden="true">
+              4
+            </span>
+            <label className="nm-step-title">Faixa de orçamento</label>
+          </div>
+          <div className="nm-budget-row">
+            <label
+              htmlFor="budget-1"
+              className={`nm-choice-card tabular-nums ${
+                budgetRange === "ate-4000" ? "selected" : ""
+              }`}
+            >
+              <input
+                type="radio"
+                id="budget-1"
+                name="budgetRange"
+                value="ate-4000"
+                checked={budgetRange === "ate-4000"}
+                onChange={() => setBudgetRange("ate-4000")}
+              />
+              <span>Até R$ 4.000</span>
+            </label>
+            <label
+              htmlFor="budget-2"
+              className={`nm-choice-card tabular-nums ${
+                budgetRange === "4000-6000" ? "selected" : ""
+              }`}
+            >
+              <input
+                type="radio"
+                id="budget-2"
+                name="budgetRange"
+                value="4000-6000"
+                checked={budgetRange === "4000-6000"}
+                onChange={() => setBudgetRange("4000-6000")}
+              />
+              <span>De R$ 4.000 a R$ 6.000</span>
+            </label>
+            <label
+              htmlFor="budget-3"
+              className={`nm-choice-card tabular-nums ${
+                budgetRange === "acima-6000" ? "selected" : ""
+              }`}
+            >
+              <input
+                type="radio"
+                id="budget-3"
+                name="budgetRange"
+                value="acima-6000"
+                checked={budgetRange === "acima-6000"}
+                onChange={() => setBudgetRange("acima-6000")}
+              />
+              <span>Acima de R$ 6.000</span>
+            </label>
+          </div>
+          <p className="nm-help-text">
+            As recomendações exibidas respeitam a faixa selecionada.
+          </p>
+        </div>
       </div>
 
+      {/* Primary Submit */}
       <button
         type="submit"
-        className="btn btn-primary btn-full"
+        className="nm-btn-primary nm-btn-full"
         disabled={loading}
       >
-        {loading ? "Analisando seu perfil..." : "Ver recomendações para meu perfil"}
+        <span className="material-symbols-outlined" aria-hidden="true">
+          search
+        </span>
+        <span>
+          {loading
+            ? "Analisando seu perfil..."
+            : "Ver recomendações para meu perfil"}
+        </span>
       </button>
     </form>
   );

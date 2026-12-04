@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import Footer from "@/components/Footer";
+import Header from "@/components/Header";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade | NoteMatch",
@@ -19,38 +22,51 @@ const CONTACT_EMAIL = "contato@notematch.example";
 
 export default function PrivacidadePage() {
   return (
-    <main>
-      <section className="hero">
-        <div className="container">
-          <h1>Política de Privacidade</h1>
-
-          {/* Plain-language summary at the top */}
-          <p
-            style={{
-              fontSize: "1.05rem",
-              color: "var(--color-text-secondary)",
-              maxWidth: "70ch",
-              margin: "0 0 var(--space-32)",
-            }}
-          >
-            <strong>Resumo:</strong> o NoteMatch coleta apenas os dados que você
-            nos fornece voluntariamente no chat (nome, e-mail, telefone, orçamento,
-            uso pretendido e acessórios desejados), além do histórico da conversa.
-            Usamos esses dados para enviar o resumo da recomendação e melhorar
-            nossas sugestões. Seus dados são armazenados na Supabase e nunca são
-            vendidos. Você pode solicitar acesso, correção ou exclusão a
-            qualquer momento escrevendo para{" "}
-            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+    <>
+      <Header />
+      <main className="nm-main">
+        <section className="nm-page-header">
+          <div>
+            <Link href="/" className="nm-back-link">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                arrow_back
+              </span>
+              <span>Voltar ao guia de notebooks</span>
+            </Link>
+          </div>
+          <span className="nm-brand-pill" role="status">
+            Atualizada em dezembro de 2026
+          </span>
+          <h1 className="nm-page-title">Política de Privacidade</h1>
+          <p className="nm-page-subtitle">
+            Explicamos de forma clara e direta como suas respostas são usadas no
+            NoteMatch — sem termos jurídicos complicados nem letras miúdas.
           </p>
+        </section>
 
-          <div
-            style={{
-              background: "var(--color-surface)",
-              borderRadius: "12px",
-              padding: "var(--space-32)",
-              color: "var(--color-text)",
-            }}
-          >
+        {/* Plain-language summary at the top */}
+        <section aria-label="Resumo rápido">
+          <div className="nm-why-box">
+            <div className="nm-policy-summary-title">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                shield
+              </span>
+              <h2>Resumo em poucas palavras</h2>
+            </div>
+            <p className="nm-why-text">
+              <strong>Resumo:</strong> o NoteMatch coleta apenas os dados que
+              você nos fornece voluntariamente no chat (nome, e-mail, telefone,
+              orçamento, uso pretendido e acessórios desejados), além do
+              histórico da conversa. Usamos esses dados para enviar o resumo da
+              recomendação e melhorar nossas sugestões. Seus dados são
+              armazenados na Supabase e nunca são vendidos. Você pode solicitar
+              acesso, correção ou exclusão a qualquer momento escrevendo para{" "}
+              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+            </p>
+          </div>
+        </section>
+
+        <section className="nm-policy-card" aria-label="Detalhes da política">
             <h2 style={{ marginTop: 0 }}>1. Dados que coletamos</h2>
             <p style={{ color: "var(--color-text-secondary)" }}>
               Coletamos os seguintes dados pessoais por meio do chat (ChatWidget),
@@ -161,9 +177,9 @@ export default function PrivacidadePage() {
             >
               <strong>Data de vigência:</strong> {EFFECTIVE_DATE}
             </p>
-          </div>
-        </div>
-      </section>
-    </main>
+        </section>
+      </main>
+      <Footer />
+    </>
   );
 }

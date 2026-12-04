@@ -10,7 +10,7 @@ import type { Notebook } from "@/lib/types";
 //   prices may only be shown if served by Amazon via a Special Link or obtained via
 //   the Creators API / PA API. The catalog still keeps `price`/`priceValue` fields
 //   for future PA API integration, but they are intentionally not displayed.
-// - When PA API/Creators API is wired up, render <PriceDisclaimer updatedAt={...} />
+// - When PA API/Creators API is integrated, render <PriceDisclaimer updatedAt={...} />
 //   immediately adjacent to each price (see src/components/PriceDisclaimer.tsx).
 // - When Amazon Special Links are added to each recommendation, render
 //   <AffiliateDisclosure /> here, immediately adjacent to the link, per
@@ -44,45 +44,42 @@ export default function ResultsList({
 
   const introText =
     recommendations.length > 0
-      ? `Selecionamos ${recommendations.length} ${recommendations.length > 1 ? "modelos compatíveis" : "modelo compatível"} com o seu cenário de uso e orçamento (${budgetLabel}).`
+      ? `Selecionamos ${recommendations.length} ${
+          recommendations.length > 1
+            ? "modelos compatíveis"
+            : "modelo compatível"
+        } com o seu cenário de uso e orçamento (${budgetLabel}).`
       : `Não encontramos um modelo que atenda bem a esse perfil dentro da faixa ${budgetLabel}.`;
 
   return (
-    <div className="results active">
-      <div style={{ marginBottom: "var(--space-24)" }}>
-        <h2 style={{ color: "var(--color-text)", marginBottom: "var(--space-12)" }}>
-          {title}
-        </h2>
-        <p style={{ color: "var(--color-text-secondary)" }}>
+    <section id="recomendacoes" className="nm-results-section">
+      <div className="nm-results-header">
+        <div className="nm-results-title-row">
+          <h2 className="nm-results-title">{title}</h2>
+          {/* Site-wide Associates disclosure duplicated near the recommendations
+              list (FTC/Amazon placement requirement). Keep wording consistent
+              with src/components/Footer.tsx. */}
+          <span className="nm-results-disclosure">
+            Como associado da Amazon, podemos receber comissão por compras
+            qualificadas.
+          </span>
+        </div>
+        <p className="nm-results-intro tabular-nums">
           {introText}
           {userType === "gift" && giftAccessories.length > 0 && (
             <>
               <br />
-              <strong>Acessórios desejados:</strong> {giftAccessories.join(", ")}.
+              <strong>Acessórios desejados:</strong>{" "}
+              {giftAccessories.join(", ")}.
             </>
           )}
-        </p>
-        {/* Site-wide Associates disclosure duplicated near the recommendations
-            list (FTC/Amazon placement requirement). Keep wording consistent
-            with src/components/Footer.tsx. */}
-        <p
-          style={{
-            fontSize: ".8rem",
-            color: "var(--color-text-secondary)",
-            margin: "var(--space-12) 0 0",
-          }}
-        >
-          Como associado da Amazon, podemos receber comissão por compras
-          qualificadas.
         </p>
       </div>
 
       {recommendations.length === 0 ? (
-        <div className="result-card">
-          <div className="result-title" style={{ fontSize: "1.25rem" }}>
-            Nenhum modelo ideal nessa faixa
-          </div>
-          <p className="result-description">
+        <div className="nm-rec-card">
+          <h3 className="nm-rec-title">Nenhum modelo ideal nessa faixa</h3>
+          <p className="nm-rec-desc">
             Não encontramos um modelo que atenda bem a esse perfil dentro dessa
             faixa. Podemos sugerir ajustes de expectativa, prioridades técnicas
             ou alternativas equivalentes.
@@ -95,125 +92,142 @@ export default function ResultsList({
           />
         </div>
       ) : (
-        recommendations.map((rec, index) => {
-          const profile = getNotebookProfile(rec);
-          return (
-          <div key={rec.id} className="result-card">
-            <div className="result-header">
-              <div>
-                <div className="result-title">{rec.name}</div>
-                <span className="result-brand">{rec.brand}</span>
-              </div>
-            </div>
-            <div className="recommendation-reason">
-              <h4>Por que esse modelo faz sentido para você</h4>
-              <p style={{ color: "var(--color-text-secondary)", margin: 0 }}>
-                <GlossaryText text={rec.reason} />
-              </p>
-            </div>
-            <div className="result-fit">
-              <p style={{ margin: "0 0 6px" }}>
-                <strong>Indicado para:</strong> {profile.idealFor}.
-              </p>
-              <p style={{ margin: 0 }}>
-                <strong>Pontos de atenção:</strong> menos indicado para{" "}
-                {profile.watchOut}.
-              </p>
-            </div>
-            <div className="result-specs">
-              <div className="spec-item">
-                <div className="spec-label">Processador</div>
-                <div className="spec-value">{rec.processor}</div>
-              </div>
-              <div className="spec-item">
-                <div className="spec-label">Memória RAM</div>
-                <div className="spec-value">{rec.ram}</div>
-              </div>
-              <div className="spec-item">
-                <div className="spec-label">Armazenamento</div>
-                <div className="spec-value">{rec.storage}</div>
-              </div>
-              <div className="spec-item">
-                <div className="spec-label">Placa de Vídeo</div>
-                <div className="spec-value">{rec.gpu}</div>
-              </div>
-              <div className="spec-item">
-                <div className="spec-label">Tela</div>
-                <div className="spec-value">{rec.screen}</div>
-              </div>
-            </div>
-            <p className="result-description">
-              <GlossaryText text={rec.description} />
-            </p>
-            {/*
-              Amazon Associates compliance — do NOT render hardcoded prices here.
-              Per Participation Requirements §2(b), prices may only be shown if
-              served by Amazon via a Special Link or obtained via the Creators
-              API / PA API. The catalog keeps `price`/`priceValue` for future PA
-              API use but they must not be displayed as Amazon product prices now.
+        <div className="nm-results-list">
+          {recommendations.map((rec, index) => {
+            const profile = getNotebookProfile(rec);
+            return (
+              <article key={rec.id} className="nm-rec-card">
+                <div className="nm-rec-top">
+                  <div className="nm-rec-heading">
+                    <span className="nm-brand-pill" role="status">
+                      {rec.brand}
+                    </span>
+                    <h3 className="nm-rec-title">{rec.name}</h3>
+                  </div>
+                </div>
 
-              When PA API/Creators API is integrated, render the price here with:
-                <PriceDisclaimer updatedAt={lastRefreshedAt} />
-              immediately adjacent to the displayed price.
+                {/* Plain Language Why It Fits */}
+                <div className="nm-why-box">
+                  <p className="nm-why-label">
+                    Por que esse modelo faz sentido para você
+                  </p>
+                  <p className="nm-why-text">
+                    <GlossaryText text={rec.reason} />
+                  </p>
+                </div>
 
-              When Amazon Special Links are added to each recommendation, render:
-                <AffiliateDisclosure />
-              immediately adjacent to the link, per FTC/Amazon link-level
-              disclosure requirements.
-            */}
-            <p
-              style={{
-                fontSize: ".85rem",
-                color: "var(--color-text-secondary)",
-                margin: "var(--space-12) 0 0",
-              }}
-            >
-              As recomendações são editoriais; a disponibilidade e o preço podem
-              variar na loja.
-            </p>
-            <div className="checkbox-wrapper">
-              <input
-                type="checkbox"
-                id={`compare-${index}`}
-                checked={compareSelection.has(index)}
-                onChange={() => onToggleCompare(index)}
-              />
-              <label htmlFor={`compare-${index}`} className="inline-label">
-                Adicionar à comparação
-              </label>
-            </div>
-          </div>
-          );
-        })
-      )}
+                {/* Use Case & Caution */}
+                <div className="nm-fit-grid">
+                  <div className="nm-fit-box nm-fit-ideal">
+                    <span className="nm-fit-label">Indicado para</span>
+                    <p className="nm-fit-text">{profile.idealFor}.</p>
+                  </div>
+                  <div className="nm-fit-box nm-fit-caution">
+                    <span className="nm-fit-label">Pontos de atenção</span>
+                    <p className="nm-fit-text">
+                      Menos indicado para {profile.watchOut}.
+                    </p>
+                  </div>
+                </div>
 
-      {userType === "gift" && giftAccessories.length > 0 && recommendations.length > 0 && (
-        <div className="result-card">
-          <div className="result-title" style={{ fontSize: "1.2rem" }}>
-            Acessórios para complementar o presente
-          </div>
-          <p className="result-description">
-            Você indicou estes itens extras:{" "}
-            <strong>{giftAccessories.join(", ")}</strong>.
-          </p>
-          <div className="recommendation-reason">
-            <h4>Sugestão</h4>
-            <p style={{ color: "var(--color-text-secondary)", margin: 0 }}>
-              Considere esses itens para montar um conjunto mais completo de
-              acordo com o perfil de uso de quem vai receber.
-            </p>
-          </div>
+                {/* Specs Grid */}
+                <div className="nm-specs-grid">
+                  <div className="nm-spec-cell">
+                    <span className="nm-spec-label">Processador</span>
+                    <span className="nm-spec-value">{rec.processor}</span>
+                  </div>
+                  <div className="nm-spec-cell">
+                    <span className="nm-spec-label">Memória RAM</span>
+                    <span className="nm-spec-value">{rec.ram}</span>
+                  </div>
+                  <div className="nm-spec-cell">
+                    <span className="nm-spec-label">Armazenamento</span>
+                    <span className="nm-spec-value">{rec.storage}</span>
+                  </div>
+                  <div className="nm-spec-cell">
+                    <span className="nm-spec-label">Placa de Vídeo</span>
+                    <span className="nm-spec-value">{rec.gpu}</span>
+                  </div>
+                  <div className="nm-spec-cell">
+                    <span className="nm-spec-label">Tela</span>
+                    <span className="nm-spec-value">{rec.screen}</span>
+                  </div>
+                </div>
+
+                <p className="nm-rec-desc">
+                  <GlossaryText text={rec.description} />
+                </p>
+
+                {/*
+                  Amazon Associates compliance — do NOT render hardcoded prices here.
+                  Per Participation Requirements §2(b), prices may only be shown if
+                  served by Amazon via a Special Link or obtained via the Creators
+                  API / PA API. The catalog keeps `price`/`priceValue` for future PA
+                  API use but they must not be displayed as Amazon product prices now.
+
+                  When PA API/Creators API is integrated, render the price here with:
+                    <PriceDisclaimer updatedAt={lastRefreshedAt} />
+                  immediately adjacent to the displayed price.
+
+                  When Amazon Special Links are added to each recommendation, render:
+                    <AffiliateDisclosure />
+                  immediately adjacent to the link, per FTC/Amazon link-level
+                  disclosure requirements.
+                */}
+
+                <footer className="nm-rec-footer">
+                  <label
+                    htmlFor={`compare-${index}`}
+                    className="nm-compare-check"
+                  >
+                    <input
+                      type="checkbox"
+                      id={`compare-${index}`}
+                      checked={compareSelection.has(index)}
+                      onChange={() => onToggleCompare(index)}
+                    />
+                    <span>Adicionar à comparação</span>
+                  </label>
+                  <span className="nm-rec-disclaimer">
+                    As recomendações são editoriais; a disponibilidade e o preço
+                    podem variar na loja.
+                  </span>
+                </footer>
+              </article>
+            );
+          })}
         </div>
       )}
 
+      {userType === "gift" &&
+        giftAccessories.length > 0 &&
+        recommendations.length > 0 && (
+          <div className="nm-rec-card" style={{ marginTop: "24px" }}>
+            <h3 className="nm-rec-title">
+              Acessórios para complementar o presente
+            </h3>
+            <p className="nm-rec-desc">
+              Você indicou estes itens extras:{" "}
+              <strong>{giftAccessories.join(", ")}</strong>.
+            </p>
+            <div className="nm-why-box">
+              <p className="nm-why-label">Sugestão</p>
+              <p className="nm-why-text">
+                Considere esses itens para montar um conjunto mais completo de
+                acordo com o perfil de uso de quem vai receber.
+              </p>
+            </div>
+          </div>
+        )}
+
       {recommendations.length > 0 && (
-        <div style={{ marginTop: "var(--space-24)" }}>
+        <div style={{ marginTop: "24px" }}>
           <ChatCtaInline
             description="Quer entender qual dessas recomendações faz mais sentido para o seu perfil? Tire suas dúvidas com a gente."
             onOpenChat={onOpenChat}
           />
         </div>
       )}
-    </div>
+    </section>
   );
 }
