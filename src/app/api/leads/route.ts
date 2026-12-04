@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sendLeadSummaryEmail } from "@/lib/email/sendpulse";
 import { checkLeadStorage, isValidEmail, saveLead } from "@/lib/leads";
 import type { LeadData } from "@/lib/types";
 
@@ -39,7 +40,17 @@ export async function POST(request: Request) {
 
     const result = await saveLead(lead);
 
-    return NextResponse.json(result);
+    let emailResult: { sent: boolean; mode: string; reason?: string };
+    try {
+      emailResult = await sendLeadSummaryEmail(lead);
+    } catch (emailError) {
+      const reason =
+        emailError instanceof Error ? emailError.message : String(emailError);
+      console.error("[NoteMatch] SendPulse email failed:", emailError);
+      emailResult = { sent: false, mode: "sendpulse", reason };
+    }
+
+    return NextResponse.json({ ...result, email: emailResult });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     console.error("[NoteMatch] /api/leads failed:", error);

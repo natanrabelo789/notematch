@@ -14,7 +14,22 @@ export interface Notebook {
   id: string;
   name: string;
   brand: string;
+  /**
+   * Reference price label (e.g. "R$ 2.499").
+   *
+   * AMAZON ASSOCIATES COMPLIANCE: This field is NOT currently displayed to
+   * users. Per Participation Requirements §2(b), prices may only be shown if
+   * (a) served by Amazon via a Special Link, or (b) obtained via the Creators
+   * API / PA API. Hardcoded prices violate this rule. The field is kept in the
+   * data structure for future PA API integration only.
+   */
   price: string;
+  /**
+   * Numeric reference price (e.g. 2499). Used internally for budget matching.
+   *
+   * AMAZON ASSOCIATES COMPLIANCE: Not displayed to users (see `price` above).
+   * Kept for internal budget filtering and future PA API integration only.
+   */
   priceValue: number;
   processor: string;
   ram: string;
@@ -30,12 +45,22 @@ export interface RecommendationRequest {
   usage: string;
   brand?: string;
   budgetRange: BudgetRange;
+  /** Optional free-text description; parsed when structured fields are incomplete. */
+  query?: string;
+  /** Supplied by the LLM layer; falls back to keyword inference when absent. */
+  category?: NotebookCategory;
 }
 
 export interface RecommendationResponse {
   recommendations: Notebook[];
   category: NotebookCategory;
   budgetLabel: string;
+  catalogSource?: "supabase" | "fallback";
+  budgetDetected?: boolean;
+  brandDetected?: boolean;
+  interpretation?: string;
+  /** True when free-text query could not be mapped to notebook criteria. */
+  unclear?: boolean;
 }
 
 export interface ChatMessage {
@@ -69,3 +94,7 @@ export interface LeadData {
 export interface ComparedNotebook extends Notebook {
   index: number;
 }
+
+// Type-only re-export: erased at compile time, so it creates no import cycle
+// with src/lib/llm/types.ts (which imports BudgetRange/NotebookCategory here).
+export type { LLMExtraction } from "./llm/types";
