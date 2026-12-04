@@ -1,6 +1,7 @@
 "use client";
 
 import ChatCtaInline from "@/components/ChatCtaInline";
+import { GlossaryText } from "@/components/TermTooltip";
 import { getNotebookProfile } from "@/lib/catalog";
 import type { Notebook } from "@/lib/types";
 
@@ -107,7 +108,7 @@ export default function ResultsList({
             <div className="recommendation-reason">
               <h4>Por que esse modelo faz sentido para você</h4>
               <p style={{ color: "var(--color-text-secondary)", margin: 0 }}>
-                {rec.reason}
+                <GlossaryText text={rec.reason} />
               </p>
             </div>
             <div className="result-fit">
@@ -141,7 +142,9 @@ export default function ResultsList({
                 <div className="spec-value">{rec.screen}</div>
               </div>
             </div>
-            <p className="result-description">{rec.description}</p>
+            <p className="result-description">
+              <GlossaryText text={rec.description} />
+            </p>
             {/*
               Amazon Associates compliance — do NOT render hardcoded prices here.
               Per Participation Requirements §2(b), prices may only be shown if
