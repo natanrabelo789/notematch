@@ -30,6 +30,15 @@ export default function Footer() {
         </p>
         <p style={{ fontSize: ".85rem", marginTop: "8px" }}>
           <Link
+            href="/dicionario"
+            style={{
+              color: "var(--color-text-secondary)",
+              marginRight: "16px",
+            }}
+          >
+            Dicionário de Termos
+          </Link>
+          <Link
             href="/privacidade"
             style={{ color: "var(--color-text-secondary)" }}
           >
