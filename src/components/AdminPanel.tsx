@@ -1,0 +1,479 @@
+"use client";
+
+import type { ChatSession, FormLeadRecord } from "@/lib/types";
+import { useCallback, useEffect, useState } from "react";
+
+interface ChatStats {
+  active: number;
+  waiting: number;
+  finishedLast24h: number;
+}
+
+const STATUS_LABEL: Record<ChatSession["status"], string> = {
+  waiting: "Aguardando",
+  active: "Ativo",
+  finished: "Finalizado",
+};
+
+export default function AdminPanel() {
+  const [tab, setTab] = useState<"leads" | "chats">("leads");
+  const [leads, setLeads] = useState<FormLeadRecord[]>([]);
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [stats, setStats] = useState<ChatStats>({
+    active: 0,
+    waiting: 0,
+    finishedLast24h: 0,
+  });
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
+    null
+  );
+  const [operatorName, setOperatorName] = useState("Especialista");
+  const [operatorInput, setOperatorInput] = useState("");
+  const [loadingAction, setLoadingAction] = useState(false);
+
+  const fetchData = useCallback(async () => {
+    try {
+      const [leadsRes, chatsRes] = await Promise.all([
+        fetch("/api/admin/leads"),
+        fetch("/api/admin/chats"),
+      ]);
+      if (leadsRes.ok) {
+        const leadsData = (await leadsRes.json()) as {
+          leads: FormLeadRecord[];
+        };
+        setLeads(leadsData.leads ?? []);
+      }
+      if (chatsRes.ok) {
+        const chatsData = (await chatsRes.json()) as {
+          stats: ChatStats;
+          sessions: ChatSession[];
+        };
+        setStats(
+          chatsData.stats ?? { active: 0, waiting: 0, finishedLast24h: 0 }
+        );
+        setSessions(chatsData.sessions ?? []);
+      }
+    } catch {
+      // ignore transient polling errors
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchData();
+    const interval = setInterval(() => {
+      void fetchData();
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [fetchData]);
+
+  async function handleJoinChat(sessionId: string) {
+    setLoadingAction(true);
+    try {
+      const res = await fetch(`/api/admin/chats/${sessionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "join", operatorName }),
+      });
+      if (res.ok) {
+        await fetchData();
+      }
+    } finally {
+      setLoadingAction(false);
+    }
+  }
+
+  async function handleSendOperatorMessage(sessionId: string) {
+    const message = operatorInput.trim();
+    if (!message) return;
+    setLoadingAction(true);
+    try {
+      const res = await fetch(`/api/admin/chats/${sessionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "message", message, operatorName }),
+      });
+      if (res.ok) {
+        setOperatorInput("");
+        await fetchData();
+      }
+    } finally {
+      setLoadingAction(false);
+    }
+  }
+
+  async function handleFinishChat(sessionId: string) {
+    setLoadingAction(true);
+    try {
+      const res = await fetch(`/api/admin/chats/${sessionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "finish" }),
+      });
+      if (res.ok) {
+        await fetchData();
+      }
+    } finally {
+      setLoadingAction(false);
+    }
+  }
+
+  const selectedLead = leads.find((l) => l.id === selectedLeadId) ?? null;
+  const selectedSession =
+    sessions.find((s) => s.id === selectedSessionId) ?? null;
+
+  return (
+    <div style={{ display: "grid", gap: "var(--space-24)" }}>
+      {/* Chat Control KPIs */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gap: "var(--space-16)",
+        }}
+      >
+        <div className="result-card">
+          <div style={{ fontSize: "0.85rem", color: "var(--color-text-secondary)" }}>
+            Chats ativos
+          </div>
+          <div style={{ fontSize: "2rem", fontWeight: 700 }}>{stats.active}</div>
+        </div>
+        <div className="result-card">
+          <div style={{ fontSize: "0.85rem", color: "var(--color-text-secondary)" }}>
+            Aguardando operador
+          </div>
+          <div style={{ fontSize: "2rem", fontWeight: 700 }}>{stats.waiting}</div>
+        </div>
+        <div className="result-card">
+          <div style={{ fontSize: "0.85rem", color: "var(--color-text-secondary)" }}>
+            Finalizados (últimas 24h)
+          </div>
+          <div style={{ fontSize: "2rem", fontWeight: 700 }}>
+            {stats.finishedLast24h}
+          </div>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <div style={{ display: "flex", gap: "var(--space-12)", flexWrap: "wrap" }}>
+        <button
+          type="button"
+          className={`btn ${tab === "leads" ? "btn-primary" : "btn-secondary"}`}
+          onClick={() => setTab("leads")}
+        >
+          Leads do Formulário ({leads.length})
+        </button>
+        <button
+          type="button"
+          className={`btn ${tab === "chats" ? "btn-primary" : "btn-secondary"}`}
+          onClick={() => setTab("chats")}
+        >
+          Controle do Chat ({sessions.length})
+        </button>
+      </div>
+
+      {tab === "leads" && (
+        <div style={{ display: "grid", gap: "var(--space-16)" }}>
+          {leads.length === 0 ? (
+            <div className="result-card">
+              <p style={{ margin: 0, color: "var(--color-text-secondary)" }}>
+                Nenhum lead registrado pelo formulário ainda.
+              </p>
+            </div>
+          ) : (
+            leads.map((lead) => (
+              <div key={lead.id} className="result-card">
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    gap: "var(--space-16)",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div>
+                    <strong>Uso: {lead.usage || "Não informado"}</strong>
+                    <div
+                      style={{
+                        fontSize: "0.9rem",
+                        color: "var(--color-text-secondary)",
+                        marginTop: "4px",
+                      }}
+                    >
+                      Orçamento: {lead.budget || "Não informado"}
+                      {lead.brand ? ` · Marca: ${lead.brand}` : ""}
+                      {lead.email ? ` · E-mail: ${lead.email}` : ""}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "0.85rem",
+                        marginTop: "6px",
+                        fontWeight: 600,
+                      }}
+                    >
+                      Solicitou ajuda no chat:{" "}
+                      {lead.chatRequested ? "Sim" : "Não"}
+                    </div>
+                  </div>
+                  {lead.chatRequested && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-small"
+                      onClick={() =>
+                        setSelectedLeadId(
+                          selectedLeadId === lead.id ? null : lead.id
+                        )
+                      }
+                    >
+                      {selectedLeadId === lead.id
+                        ? "Ocultar transcrição"
+                        : "Ver transcrição"}
+                    </button>
+                  )}
+                </div>
+
+                {selectedLead?.id === lead.id && (
+                  <div
+                    style={{
+                      marginTop: "var(--space-16)",
+                      paddingTop: "var(--space-16)",
+                      borderTop: "1px solid var(--color-border)",
+                      display: "grid",
+                      gap: "8px",
+                    }}
+                  >
+                    <strong>Transcrição do chat</strong>
+                    {lead.chatHistory.length === 0 ? (
+                      <p
+                        style={{
+                          margin: 0,
+                          color: "var(--color-text-secondary)",
+                          fontSize: "0.9rem",
+                        }}
+                      >
+                        Nenhuma mensagem trocada ainda.
+                      </p>
+                    ) : (
+                      lead.chatHistory.map((msg, idx) => (
+                        <div
+                          key={`${msg.timestamp}-${idx}`}
+                          style={{ fontSize: "0.9rem" }}
+                        >
+                          <strong>
+                            {msg.role === "user"
+                              ? "Usuário"
+                              : msg.role === "operator"
+                                ? msg.operatorName || "Operador"
+                                : "Bot"}
+                            :
+                          </strong>{" "}
+                          {msg.message}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === "chats" && (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "minmax(260px, 1fr) minmax(320px, 2fr)",
+            gap: "var(--space-16)",
+            alignItems: "start",
+          }}
+        >
+          <div style={{ display: "grid", gap: "var(--space-12)" }}>
+            {sessions.length === 0 ? (
+              <div className="result-card">
+                <p style={{ margin: 0, color: "var(--color-text-secondary)" }}>
+                  Nenhuma sessão de chat iniciada.
+                </p>
+              </div>
+            ) : (
+              sessions.map((session) => (
+                <button
+                  key={session.id}
+                  type="button"
+                  className="result-card"
+                  style={{
+                    textAlign: "left",
+                    cursor: "pointer",
+                    borderColor:
+                      selectedSessionId === session.id
+                        ? "var(--color-primary)"
+                        : undefined,
+                  }}
+                  onClick={() => setSelectedSessionId(session.id)}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                    }}
+                  >
+                    <strong>{session.usage || "Chat sem uso definido"}</strong>
+                    <span style={{ fontSize: "0.8rem", fontWeight: 600 }}>
+                      {STATUS_LABEL[session.status]}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "0.85rem",
+                      color: "var(--color-text-secondary)",
+                      marginTop: "4px",
+                    }}
+                  >
+                    {session.budget || "Orçamento não informado"} ·{" "}
+                    {session.messages.length} mensagens
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="result-card">
+            {!selectedSession ? (
+              <p style={{ margin: 0, color: "var(--color-text-secondary)" }}>
+                Selecione uma sessão de chat ao lado para acompanhar ou entrar
+                no atendimento.
+              </p>
+            ) : (
+              <div style={{ display: "grid", gap: "var(--space-16)" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "8px",
+                  }}
+                >
+                  <div>
+                    <strong>{selectedSession.usage || "Atendimento"}</strong>
+                    <div
+                      style={{
+                        fontSize: "0.85rem",
+                        color: "var(--color-text-secondary)",
+                      }}
+                    >
+                      Status: {STATUS_LABEL[selectedSession.status]}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    {selectedSession.status !== "finished" &&
+                      !selectedSession.operatorJoined && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-small"
+                          disabled={loadingAction}
+                          onClick={() => handleJoinChat(selectedSession.id)}
+                        >
+                          Entrar no chat
+                        </button>
+                      )}
+                    {selectedSession.status !== "finished" && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-small"
+                        disabled={loadingAction}
+                        onClick={() => handleFinishChat(selectedSession.id)}
+                      >
+                        Finalizar atendimento
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    maxHeight: "320px",
+                    overflowY: "auto",
+                    display: "grid",
+                    gap: "8px",
+                    padding: "var(--space-12)",
+                    background: "var(--color-bg-secondary, #f8fafc)",
+                    borderRadius: "8px",
+                  }}
+                >
+                  {selectedSession.messages.length === 0 ? (
+                    <p
+                      style={{
+                        margin: 0,
+                        color: "var(--color-text-secondary)",
+                        fontSize: "0.9rem",
+                      }}
+                    >
+                      Nenhuma mensagem nesta sessão ainda.
+                    </p>
+                  ) : (
+                    selectedSession.messages.map((msg, idx) => (
+                      <div
+                        key={`${msg.timestamp}-${idx}`}
+                        style={{ fontSize: "0.9rem" }}
+                      >
+                        <strong>
+                          {msg.role === "user"
+                            ? "Usuário"
+                            : msg.role === "operator"
+                              ? msg.operatorName || "Operador"
+                              : "Bot"}
+                          :
+                        </strong>{" "}
+                        {msg.message}
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {selectedSession.status !== "finished" && (
+                  <div style={{ display: "grid", gap: "8px" }}>
+                    <input
+                      type="text"
+                      className="form-control"
+                      aria-label="Nome do operador"
+                      placeholder="Nome do operador"
+                      value={operatorName}
+                      onChange={(e) => setOperatorName(e.target.value)}
+                    />
+                    <div style={{ display: "flex", gap: "8px" }}>
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Digite uma mensagem como operador..."
+                        value={operatorInput}
+                        onChange={(e) => setOperatorInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            void handleSendOperatorMessage(selectedSession.id);
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-small"
+                        disabled={loadingAction}
+                        onClick={() =>
+                          handleSendOperatorMessage(selectedSession.id)
+                        }
+                      >
+                        Enviar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

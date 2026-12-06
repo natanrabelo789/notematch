@@ -64,9 +64,43 @@ export interface RecommendationResponse {
 }
 
 export interface ChatMessage {
-  role: "user" | "bot";
+  role: "user" | "bot" | "operator";
   message: string;
   timestamp: string;
+  operatorName?: string;
+}
+
+export type ChatSessionStatus = "waiting" | "active" | "finished";
+
+export interface ChatSession {
+  id: string;
+  leadId?: string;
+  userName?: string;
+  userEmail?: string;
+  usage: string;
+  budget: string;
+  brand?: string;
+  status: ChatSessionStatus;
+  operatorJoined: boolean;
+  operatorName?: string;
+  messages: ChatMessage[];
+  createdAt: string;
+  updatedAt: string;
+  finishedAt?: string;
+}
+
+export interface FormLeadRecord {
+  id: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  usage: string;
+  budget: string;
+  brand?: string;
+  chatRequested: boolean;
+  chatSessionId?: string;
+  chatHistory: ChatMessage[];
+  createdAt: string;
 }
 
 export type LeadStage =

@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface ChatContextPayload {
+  formLeadId?: string;
   formData: {
     usage: string;
     budgetRange: string;
@@ -140,6 +141,7 @@ export default function ChatWidget({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const leadDataRef = useRef(leadData);
+  const sessionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     leadDataRef.current = leadData;
@@ -170,6 +172,18 @@ export default function ChatWidget({
     setHasNotification(false);
   }
 
+  function syncMessageToAdmin(entry: ChatMessage) {
+    if (!sessionIdRef.current) return;
+    fetch("/api/admin/chats", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: sessionIdRef.current,
+        appendMessage: entry,
+      }),
+    }).catch(() => {});
+  }
+
   function addUserMessage(message: string) {
     const entry: ChatMessage = {
       role: "user",
@@ -181,6 +195,7 @@ export default function ChatWidget({
       ...prev,
       chatHistory: [...prev.chatHistory, entry],
     }));
+    syncMessageToAdmin(entry);
   }
 
   function addBotMessage(message: string, delay = 800) {
@@ -197,6 +212,7 @@ export default function ChatWidget({
         ...prev,
         chatHistory: [...prev.chatHistory, entry],
       }));
+      syncMessageToAdmin(entry);
     }, delay);
   }
 
@@ -474,6 +490,39 @@ export default function ChatWidget({
       setOpen(true);
       setHasNotification(false);
     }
+
+    if (!sessionIdRef.current) {
+      sessionIdRef.current = `chat-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 7)}`;
+    }
+    const sessionId = sessionIdRef.current;
+
+    fetch("/api/admin/chats", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: sessionId,
+        leadId: context?.formLeadId,
+        usage: context?.formData.usage ?? "",
+        budget: context?.budgetLabel || context?.formData.budgetRange || "",
+        brand: context?.formData.brand,
+        status: "waiting",
+      }),
+    }).catch(() => {});
+
+    if (context?.formLeadId) {
+      fetch("/api/admin/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: context.formLeadId,
+          chatRequested: true,
+          chatSessionId: sessionId,
+        }),
+      }).catch(() => {});
+    }
+
     if (context) {
       setFormContext(context);
       setLeadData((prev) => ({
@@ -503,6 +552,39 @@ export default function ChatWidget({
     return () => window.removeEventListener("notematch:open-chat", handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Poll for human operator messages while chat is open
+  useEffect(() => {
+    if (!unlocked || !open || !sessionIdRef.current) return;
+    const interval = setInterval(async () => {
+      if (!sessionIdRef.current) return;
+      try {
+        const res = await fetch(`/api/admin/chats/${sessionIdRef.current}`);
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          session?: { messages?: ChatMessage[] };
+        };
+        const remoteMessages = data.session?.messages ?? [];
+        const operatorMessages = remoteMessages.filter(
+          (m) => m.role === "operator"
+        );
+        if (operatorMessages.length > 0) {
+          setMessages((prev) => {
+            const existingKeys = new Set(
+              prev.map((m) => `${m.role}:${m.timestamp}:${m.message}`)
+            );
+            const newOnes = operatorMessages.filter(
+              (m) => !existingKeys.has(`${m.role}:${m.timestamp}:${m.message}`)
+            );
+            return newOnes.length > 0 ? [...prev, ...newOnes] : prev;
+          });
+        }
+      } catch {
+        // ignore polling errors
+      }
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [unlocked, open]);
 
   if (!unlocked) {
     return null;
@@ -546,9 +628,25 @@ export default function ChatWidget({
               className={`chat-message${msg.role === "user" ? " user" : ""}`}
             >
               <div className="chat-avatar">
-                {msg.role === "user" ? "V" : "N"}
+                {msg.role === "user"
+                  ? "V"
+                  : msg.role === "operator"
+                    ? "E"
+                    : "N"}
               </div>
               <div>
+                {msg.role === "operator" && (
+                  <div
+                    style={{
+                      fontSize: "0.7rem",
+                      fontWeight: 600,
+                      color: "var(--color-primary)",
+                      marginBottom: "2px",
+                    }}
+                  >
+                    {msg.operatorName || "Operador"}
+                  </div>
+                )}
                 <div className="chat-bubble chat-bubble-pre">{msg.message}</div>
               </div>
             </div>
