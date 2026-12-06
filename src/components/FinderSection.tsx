@@ -17,6 +17,10 @@ export default function FinderSection() {
   const [showResults, setShowResults] = useState(false);
   const [recommendations, setRecommendations] = useState<Notebook[]>([]);
   const [budgetLabel, setBudgetLabel] = useState("");
+  const [interpretation, setInterpretation] = useState<string | undefined>(
+    undefined
+  );
+  const [formLeadId, setFormLeadId] = useState<string | null>(null);
   const [formSnapshot, setFormSnapshot] = useState<FinderFormData | null>(null);
   const [compareSelection, setCompareSelection] = useState<ComparedNotebook[]>(
     []
@@ -53,10 +57,28 @@ export default function FinderSection() {
       if (!response.ok) throw new Error("Request failed");
 
       const result = (await response.json()) as RecommendationResponse;
+      const leadId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `lead-${Date.now()}`;
       setRecommendations(result.recommendations);
       setBudgetLabel(result.budgetLabel);
+      setInterpretation(result.interpretation);
+      setFormLeadId(leadId);
       setFormSnapshot(data);
       setShowResults(true);
+
+      fetch("/api/admin/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: leadId,
+          usage: data.usage,
+          budget: result.budgetLabel || data.budgetRange,
+          brand: data.brand || undefined,
+          chatRequested: false,
+        }),
+      }).catch(() => {});
     } catch {
       alert("Erro ao buscar recomendações. Tente novamente.");
     } finally {
@@ -105,6 +127,17 @@ export default function FinderSection() {
     document.body.style.overflow = "auto";
   }
 
+  function handleOpenChat() {
+    if (!formSnapshot) return;
+    openChatWidget({
+      formLeadId: formLeadId ?? undefined,
+      formData: formSnapshot,
+      budgetLabel,
+      interpretation,
+      recommendations,
+    });
+  }
+
   const compareIndexes = new Set(compareSelection.map((n) => n.index));
 
   return (
@@ -142,7 +175,7 @@ export default function FinderSection() {
           giftAccessories={formSnapshot.giftAccessories}
           compareSelection={compareIndexes}
           onToggleCompare={toggleCompare}
-          onOpenChat={openChatWidget}
+          onOpenChat={handleOpenChat}
         />
       )}
 

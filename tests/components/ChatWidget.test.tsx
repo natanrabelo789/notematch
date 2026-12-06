@@ -64,35 +64,62 @@ afterEach(() => {
 });
 
 describe("ChatWidget", () => {
-  it("renders closed with the initial bot greeting", () => {
+  it("is not accessible before the user completes the main form", () => {
     const { container } = render(<ChatWidget />);
-    expect(screen.getByText(/Posso te ajudar gratuitamente/i)).toBeInTheDocument();
-    expect(container.querySelector(".chat-window")).not.toHaveClass("active");
+    expect(
+      screen.queryByRole("button", { name: /Tirar dúvidas sobre a recomendação/i })
+    ).not.toBeInTheDocument();
+    expect(container.querySelector(".chat-window")).not.toBeInTheDocument();
   });
 
-  it("opens and closes when the floating button is toggled", async () => {
+  it("unlocks, opens, and displays form context and recommendation reasons when triggered from results", async () => {
     const { container } = render(<ChatWidget />);
+
+    act(() => {
+      openChatWidget({
+        formData: {
+          usage: "jogos pesados",
+          budgetRange: "4000-6000",
+          brand: "Lenovo",
+        },
+        budgetLabel: "de R$ 4.000 a R$ 6.000",
+        recommendations: recommendationPayload.recommendations,
+      });
+    });
+    await flush(400);
+
+    expect(container.querySelector(".chat-window")).toHaveClass("active");
+    expect(screen.getByText(/jogos pesados/i)).toBeInTheDocument();
+    expect(screen.getByText(/Lenovo LOQ 15/i)).toBeInTheDocument();
+    expect(screen.getByText(/Boa porta de entrada para games\./i)).toBeInTheDocument();
+  });
+
+  it("opens and closes when the floating button is toggled after unlocking", async () => {
+    const { container } = render(<ChatWidget />);
+    act(() => {
+      openChatWidget();
+    });
+    await flush(400);
+
     const fab = screen.getByRole("button", {
       name: /Tirar dúvidas sobre a recomendação/i,
     });
 
-    fireEvent.click(fab);
     expect(container.querySelector(".chat-window")).toHaveClass("active");
 
     fireEvent.click(fab);
     expect(container.querySelector(".chat-window")).not.toHaveClass("active");
+
+    fireEvent.click(fab);
+    expect(container.querySelector(".chat-window")).toHaveClass("active");
   });
 
   it("walks the full lead-capture flow and posts the lead to /api/leads", async () => {
     render(<ChatWidget accessories={["Mouse"]} />);
-    fireEvent.click(
-      screen.getByRole("button", { name: /Tirar dúvidas sobre a recomendação/i })
-    );
-
-    // initial -> budget_discussion
-    fireEvent.click(screen.getByRole("button", { name: "Quero ajuda para escolher" }));
-    await flush();
-    expect(screen.getByText(/faixa de orçamento faz mais sentido/i)).toBeInTheDocument();
+    act(() => {
+      openChatWidget();
+    });
+    await flush(400);
 
     // budget_discussion -> usage_discussion
     fireEvent.click(screen.getByRole("button", { name: "Até R$ 4.000" }));
