@@ -16,6 +16,20 @@ import { hasClearUsageIntent } from "@/lib/recommendations";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+export interface ChatContextPayload {
+  formData: {
+    usage: string;
+    budgetRange: string;
+    brand?: string;
+    userType?: string;
+    giftRecipient?: string;
+    giftAccessories?: string[];
+  };
+  budgetLabel: string;
+  interpretation?: string;
+  recommendations: Notebook[];
+}
+
 interface ChatWidgetProps {
   accessories?: string[];
   onSpecialistRequest?: () => void;
@@ -61,6 +75,34 @@ function formatOptionsMessage(
   return `${header}\n\n${lines.join("\n\n")}\n\nSe quiser, posso registrar suas preferências e te enviar um resumo por e-mail. Deseja receber?`;
 }
 
+function formatFormContextMessage(context: ChatContextPayload): string {
+  const { formData, budgetLabel, recommendations } = context;
+  const parts: string[] = [
+    `Vi o que você preencheu no formulário: uso "${formData.usage}"`,
+  ];
+  if (budgetLabel) {
+    parts.push(`orçamento ${budgetLabel}`);
+  }
+  if (formData.brand) {
+    parts.push(`preferência pela marca ${formData.brand}`);
+  }
+
+  const intro = `${parts.join(", ")}.`;
+
+  if (recommendations.length === 0) {
+    return `${intro}\n\nNão encontramos um modelo exato nessa faixa, mas posso te ajudar a ajustar os critérios. Qual é a sua dúvida?`;
+  }
+
+  const reasons = recommendations
+    .map(
+      (nb, index) =>
+        `${index + 1}. ${nb.name} (${nb.brand}) — ${nb.price}\n   Por que recomendamos: ${nb.reason}`
+    )
+    .join("\n\n");
+
+  return `${intro}\n\nEstas foram as recomendações e o motivo de cada escolha:\n\n${reasons}\n\nQual dúvida você ainda tem sobre essas opções? Se quiser, também posso enviar esse resumo por e-mail.`;
+}
+
 function budgetRangeFromLeadBudget(budget: string) {
   return parseBudgetRange(budget) ?? "4000-6000";
 }
@@ -68,10 +110,14 @@ function budgetRangeFromLeadBudget(budget: string) {
 export default function ChatWidget({
   accessories = [],
 }: ChatWidgetProps) {
+  const [unlocked, setUnlocked] = useState(false);
   const [open, setOpen] = useState(false);
   const [hasNotification, setHasNotification] = useState(false);
   const [typing, setTyping] = useState(false);
   const [input, setInput] = useState("");
+  const [formContext, setFormContext] = useState<ChatContextPayload | null>(
+    null
+  );
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "bot",
@@ -108,11 +154,12 @@ export default function ChatWidget({
   }, [messages, typing, scrollToBottom]);
 
   useEffect(() => {
+    if (!unlocked) return;
     const timer = setTimeout(() => {
       if (!open) setHasNotification(true);
     }, 4000);
     return () => clearTimeout(timer);
-  }, [open]);
+  }, [open, unlocked]);
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
@@ -421,10 +468,23 @@ export default function ChatWidget({
     void processMessage(message);
   }
 
-  function openSpecialistChat() {
+  function openSpecialistChat(context?: ChatContextPayload) {
+    setUnlocked(true);
     if (!open) {
       setOpen(true);
       setHasNotification(false);
+    }
+    if (context) {
+      setFormContext(context);
+      setLeadData((prev) => ({
+        ...prev,
+        usage: context.formData.usage,
+        budget: context.budgetLabel || context.formData.budgetRange,
+        accessories: context.formData.giftAccessories ?? prev.accessories,
+        stage: "offer_contact",
+      }));
+      addBotMessage(formatFormContextMessage(context), 300);
+      return;
     }
     setLeadData((prev) => ({ ...prev, stage: "budget_discussion" }));
     addBotMessage(
@@ -435,11 +495,18 @@ export default function ChatWidget({
 
   // Expose openSpecialistChat via custom event so ResultsList can trigger it
   useEffect(() => {
-    const handler = () => openSpecialistChat();
+    const handler = (event: Event) => {
+      const customEvent = event as CustomEvent<ChatContextPayload | undefined>;
+      openSpecialistChat(customEvent.detail);
+    };
     window.addEventListener("notematch:open-chat", handler);
     return () => window.removeEventListener("notematch:open-chat", handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (!unlocked) {
+    return null;
+  }
 
   const quickReplies = getQuickReplies(leadData.stage);
 
@@ -554,6 +621,8 @@ export default function ChatWidget({
   );
 }
 
-export function openChatWidget() {
-  window.dispatchEvent(new CustomEvent("notematch:open-chat"));
+export function openChatWidget(context?: ChatContextPayload) {
+  window.dispatchEvent(
+    new CustomEvent("notematch:open-chat", { detail: context })
+  );
 }

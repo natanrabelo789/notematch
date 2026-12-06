@@ -17,6 +17,9 @@ export default function FinderSection() {
   const [showResults, setShowResults] = useState(false);
   const [recommendations, setRecommendations] = useState<Notebook[]>([]);
   const [budgetLabel, setBudgetLabel] = useState("");
+  const [interpretation, setInterpretation] = useState<string | undefined>(
+    undefined
+  );
   const [formSnapshot, setFormSnapshot] = useState<FinderFormData | null>(null);
   const [compareSelection, setCompareSelection] = useState<ComparedNotebook[]>(
     []
@@ -55,6 +58,7 @@ export default function FinderSection() {
       const result = (await response.json()) as RecommendationResponse;
       setRecommendations(result.recommendations);
       setBudgetLabel(result.budgetLabel);
+      setInterpretation(result.interpretation);
       setFormSnapshot(data);
       setShowResults(true);
     } catch {
@@ -105,6 +109,16 @@ export default function FinderSection() {
     document.body.style.overflow = "auto";
   }
 
+  function handleOpenChat() {
+    if (!formSnapshot) return;
+    openChatWidget({
+      formData: formSnapshot,
+      budgetLabel,
+      interpretation,
+      recommendations,
+    });
+  }
+
   const compareIndexes = new Set(compareSelection.map((n) => n.index));
 
   return (
@@ -142,7 +156,7 @@ export default function FinderSection() {
           giftAccessories={formSnapshot.giftAccessories}
           compareSelection={compareIndexes}
           onToggleCompare={toggleCompare}
-          onOpenChat={openChatWidget}
+          onOpenChat={handleOpenChat}
         />
       )}
 
