@@ -76,6 +76,16 @@ export default function FinderSection() {
           usage: data.usage,
           budget: result.budgetLabel || data.budgetRange,
           brand: data.brand || undefined,
+          userType: data.userType,
+          giftRecipient: data.giftRecipient || undefined,
+          giftAccessories: data.giftAccessories?.length
+            ? data.giftAccessories
+            : undefined,
+          recommendations: result.recommendations.map((nb) => ({
+            name: nb.name,
+            brand: nb.brand,
+            reason: nb.reason,
+          })),
           chatRequested: false,
         }),
       }).catch(() => {});

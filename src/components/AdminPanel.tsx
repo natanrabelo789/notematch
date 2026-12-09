@@ -35,8 +35,8 @@ export default function AdminPanel() {
   const fetchData = useCallback(async () => {
     try {
       const [leadsRes, chatsRes] = await Promise.all([
-        fetch("/api/admin/leads"),
-        fetch("/api/admin/chats"),
+        fetch("/api/admin/leads", { cache: "no-store" }),
+        fetch("/api/admin/chats", { cache: "no-store" }),
       ]);
       if (leadsRes.ok) {
         const leadsData = (await leadsRes.json()) as {
@@ -155,9 +155,15 @@ export default function AdminPanel() {
       </div>
 
       {/* Navigation Tabs */}
-      <div style={{ display: "flex", gap: "var(--space-12)", flexWrap: "wrap" }}>
+      <div
+        role="tablist"
+        aria-label="Seções do painel administrativo"
+        style={{ display: "flex", gap: "var(--space-12)", flexWrap: "wrap" }}
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === "leads"}
           className={`btn ${tab === "leads" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setTab("leads")}
         >
@@ -165,6 +171,8 @@ export default function AdminPanel() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === "chats"}
           className={`btn ${tab === "chats" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setTab("chats")}
         >
@@ -203,7 +211,9 @@ export default function AdminPanel() {
                     >
                       Orçamento: {lead.budget || "Não informado"}
                       {lead.brand ? ` · Marca: ${lead.brand}` : ""}
+                      {lead.name ? ` · Nome: ${lead.name}` : ""}
                       {lead.email ? ` · E-mail: ${lead.email}` : ""}
+                      {lead.phone ? ` · Telefone: ${lead.phone}` : ""}
                     </div>
                     <div
                       style={{
@@ -390,6 +400,72 @@ export default function AdminPanel() {
                       </button>
                     )}
                   </div>
+                </div>
+
+                <div
+                  style={{
+                    padding: "var(--space-12)",
+                    background: "var(--color-bg-secondary, #f8fafc)",
+                    border: "1px solid var(--color-border, #e2e8f0)",
+                    borderRadius: "8px",
+                    display: "grid",
+                    gap: "6px",
+                    fontSize: "0.9rem",
+                  }}
+                >
+                  <strong>Informações do Lead</strong>
+                  <div>
+                    <strong>Uso:</strong>{" "}
+                    {selectedSession.usage || "Não informado"}
+                  </div>
+                  <div>
+                    <strong>Orçamento:</strong>{" "}
+                    {selectedSession.budget || "Não informado"}
+                    {selectedSession.brand
+                      ? ` · Marca: ${selectedSession.brand}`
+                      : ""}
+                  </div>
+                  {(selectedSession.userType ||
+                    selectedSession.giftRecipient ||
+                    selectedSession.giftAccessories?.length) && (
+                    <div>
+                      <strong>Perfil:</strong>{" "}
+                      {selectedSession.userType === "gift"
+                        ? `Presente${selectedSession.giftRecipient ? ` (${selectedSession.giftRecipient})` : ""}`
+                        : "Uso próprio"}
+                      {selectedSession.giftAccessories?.length
+                        ? ` · Acessórios: ${selectedSession.giftAccessories.join(", ")}`
+                        : ""}
+                    </div>
+                  )}
+                  {(selectedSession.userName ||
+                    selectedSession.userEmail ||
+                    selectedSession.userPhone) && (
+                    <div>
+                      <strong>Contato:</strong>{" "}
+                      {[
+                        selectedSession.userName,
+                        selectedSession.userEmail,
+                        selectedSession.userPhone,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  )}
+                  {selectedSession.recommendations &&
+                    selectedSession.recommendations.length > 0 && (
+                      <div style={{ marginTop: "4px" }}>
+                        <strong>Recomendações do sistema:</strong>
+                        <ul style={{ margin: "4px 0 0 18px", padding: 0 }}>
+                          {selectedSession.recommendations.map((rec, i) => (
+                            <li key={`${rec.name}-${i}`}>
+                              <strong>{rec.name}</strong> ({rec.brand}) —{" "}
+                              {rec.reason}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                 </div>
 
                 <div

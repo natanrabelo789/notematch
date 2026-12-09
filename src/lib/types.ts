@@ -72,14 +72,25 @@ export interface ChatMessage {
 
 export type ChatSessionStatus = "waiting" | "active" | "finished";
 
+export interface RecommendedNotebookSummary {
+  name: string;
+  brand: string;
+  reason: string;
+}
+
 export interface ChatSession {
   id: string;
   leadId?: string;
   userName?: string;
   userEmail?: string;
+  userPhone?: string;
   usage: string;
   budget: string;
   brand?: string;
+  userType?: string;
+  giftRecipient?: string;
+  giftAccessories?: string[];
+  recommendations?: RecommendedNotebookSummary[];
   status: ChatSessionStatus;
   operatorJoined: boolean;
   operatorName?: string;
@@ -97,6 +108,10 @@ export interface FormLeadRecord {
   usage: string;
   budget: string;
   brand?: string;
+  userType?: string;
+  giftRecipient?: string;
+  giftAccessories?: string[];
+  recommendations?: RecommendedNotebookSummary[];
   chatRequested: boolean;
   chatSessionId?: string;
   chatHistory: ChatMessage[];

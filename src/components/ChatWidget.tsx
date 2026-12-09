@@ -403,6 +403,26 @@ export default function ChatWidget({
 
     if (stage === "ask_name") {
       setLeadData((prev) => ({ ...prev, name: message, stage: "ask_email" }));
+      if (sessionIdRef.current) {
+        fetch("/api/admin/chats", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: sessionIdRef.current,
+            userName: message,
+          }),
+        }).catch(() => {});
+      }
+      if (formContext?.formLeadId) {
+        fetch("/api/admin/leads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: formContext.formLeadId,
+            name: message,
+          }),
+        }).catch(() => {});
+      }
       addBotMessage(
         "Se quiser, deixe o melhor e-mail para eu enviar o resumo da recomendação."
       );
@@ -415,6 +435,26 @@ export default function ChatWidget({
         return;
       }
       setLeadData((prev) => ({ ...prev, email: message, stage: "ask_phone" }));
+      if (sessionIdRef.current) {
+        fetch("/api/admin/chats", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: sessionIdRef.current,
+            userEmail: message,
+          }),
+        }).catch(() => {});
+      }
+      if (formContext?.formLeadId) {
+        fetch("/api/admin/leads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: formContext.formLeadId,
+            email: message,
+          }),
+        }).catch(() => {});
+      }
       addBotMessage(
         "Se preferir continuar depois, você pode deixar um contato opcional (telefone ou WhatsApp). Pode pular se não quiser."
       );
@@ -435,6 +475,26 @@ export default function ChatWidget({
         chatHistory: current.chatHistory,
       };
       setLeadData(updated);
+      if (sessionIdRef.current && phone) {
+        fetch("/api/admin/chats", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: sessionIdRef.current,
+            userPhone: phone,
+          }),
+        }).catch(() => {});
+      }
+      if (formContext?.formLeadId && phone) {
+        fetch("/api/admin/leads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: formContext.formLeadId,
+            phone,
+          }),
+        }).catch(() => {});
+      }
       addBotMessage(
         `Pronto! Registrei suas preferências (${current.budget || "orçamento sob consulta"}, ${current.usage}) e posso continuar essa análise quando você quiser. Você receberá o resumo por e-mail. Pode cancelar a qualquer momento. Como associado da Amazon, podemos receber comissão por compras qualificadas. Consulte nossa Política de Privacidade em /privacidade.`,
         1000
@@ -507,6 +567,14 @@ export default function ChatWidget({
         usage: context?.formData.usage ?? "",
         budget: context?.budgetLabel || context?.formData.budgetRange || "",
         brand: context?.formData.brand,
+        userType: context?.formData.userType,
+        giftRecipient: context?.formData.giftRecipient,
+        giftAccessories: context?.formData.giftAccessories,
+        recommendations: context?.recommendations.map((nb) => ({
+          name: nb.name,
+          brand: nb.brand,
+          reason: nb.reason,
+        })),
         status: "waiting",
       }),
     }).catch(() => {});
@@ -559,7 +627,9 @@ export default function ChatWidget({
     const interval = setInterval(async () => {
       if (!sessionIdRef.current) return;
       try {
-        const res = await fetch(`/api/admin/chats/${sessionIdRef.current}`);
+        const res = await fetch(`/api/admin/chats/${sessionIdRef.current}`, {
+          cache: "no-store",
+        });
         if (!res.ok) return;
         const data = (await res.json()) as {
           session?: { messages?: ChatMessage[] };
