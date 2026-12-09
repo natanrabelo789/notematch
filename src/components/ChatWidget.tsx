@@ -12,6 +12,7 @@ import {
   parseBudgetRange,
   UNCLEAR_INTENT_MESSAGE,
 } from "@/lib/nl";
+import { getPartnerAffiliateUrl } from "@/lib/affiliate";
 import { hasClearUsageIntent } from "@/lib/recommendations";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -28,6 +29,8 @@ export interface ChatContextPayload {
   };
   budgetLabel: string;
   interpretation?: string;
+  compared?: boolean;
+  comparedNotebooks?: string[];
   recommendations: Notebook[];
 }
 
@@ -77,31 +80,11 @@ function formatOptionsMessage(
 }
 
 function formatFormContextMessage(context: ChatContextPayload): string {
-  const { formData, budgetLabel, recommendations } = context;
-  const parts: string[] = [
-    `Vi o que você preencheu no formulário: uso "${formData.usage}"`,
-  ];
-  if (budgetLabel) {
-    parts.push(`orçamento ${budgetLabel}`);
-  }
-  if (formData.brand) {
-    parts.push(`preferência pela marca ${formData.brand}`);
+  if (context.recommendations.length === 0) {
+    return "Olá! Vi que não encontramos um modelo exato nessa faixa no formulário. Como posso te ajudar a ajustar os critérios?";
   }
 
-  const intro = `${parts.join(", ")}.`;
-
-  if (recommendations.length === 0) {
-    return `${intro}\n\nNão encontramos um modelo exato nessa faixa, mas posso te ajudar a ajustar os critérios. Qual é a sua dúvida?`;
-  }
-
-  const reasons = recommendations
-    .map(
-      (nb, index) =>
-        `${index + 1}. ${nb.name} (${nb.brand}) — ${nb.price}\n   Por que recomendamos: ${nb.reason}`
-    )
-    .join("\n\n");
-
-  return `${intro}\n\nEstas foram as recomendações e o motivo de cada escolha:\n\n${reasons}\n\nQual dúvida você ainda tem sobre essas opções? Se quiser, também posso enviar esse resumo por e-mail.`;
+  return "Olá! Vi que você acabou de receber suas recomendações. Qual dúvida você ainda tem para decidir entre os modelos?";
 }
 
 function budgetRangeFromLeadBudget(budget: string) {
@@ -570,10 +553,13 @@ export default function ChatWidget({
         userType: context?.formData.userType,
         giftRecipient: context?.formData.giftRecipient,
         giftAccessories: context?.formData.giftAccessories,
+        compared: context?.compared,
+        comparedNotebooks: context?.comparedNotebooks,
         recommendations: context?.recommendations.map((nb) => ({
           name: nb.name,
           brand: nb.brand,
           reason: nb.reason,
+          affiliateUrl: getPartnerAffiliateUrl(nb),
         })),
         status: "waiting",
       }),

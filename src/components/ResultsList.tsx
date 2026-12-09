@@ -1,7 +1,9 @@
 "use client";
 
+import AffiliateDisclosure from "@/components/AffiliateDisclosure";
 import ChatCtaInline from "@/components/ChatCtaInline";
 import { GlossaryText } from "@/components/TermTooltip";
+import { getPartnerAffiliateUrl } from "@/lib/affiliate";
 import { getNotebookProfile } from "@/lib/catalog";
 import type { Notebook } from "@/lib/types";
 
@@ -171,6 +173,25 @@ export default function ResultsList({
               As recomendações são editoriais; a disponibilidade e o preço podem
               variar na loja.
             </p>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--space-12)",
+                flexWrap: "wrap",
+                marginTop: "var(--space-12)",
+              }}
+            >
+              <a
+                href={getPartnerAffiliateUrl(rec)}
+                target="_blank"
+                rel="noopener noreferrer sponsored"
+                className="btn btn-primary btn-small"
+              >
+                Comprar no parceiro
+              </a>
+              <AffiliateDisclosure />
+            </div>
             <div className="checkbox-wrapper">
               <input
                 type="checkbox"

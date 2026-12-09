@@ -75,6 +75,55 @@ function getStore(): AdminStoreState {
   return globalForAdmin.__notematchAdminStore;
 }
 
+function nextInternalLeadId(store: AdminStoreState): string {
+  const num = store.leads.size + 1;
+  return `LEAD-${String(num).padStart(4, "0")}`;
+}
+
+function hydrateLead(
+  lead: FormLeadRecord,
+  store: AdminStoreState
+): FormLeadRecord {
+  const linkedChat = lead.chatSessionId
+    ? store.chats.get(lead.chatSessionId)
+    : undefined;
+  return {
+    ...lead,
+    internalId: lead.internalId || `LEAD-${lead.id.slice(0, 6).toUpperCase()}`,
+    name: lead.name || linkedChat?.userName,
+    email: lead.email || linkedChat?.userEmail,
+    phone: lead.phone || linkedChat?.userPhone,
+    chatHistory: linkedChat ? linkedChat.messages : lead.chatHistory,
+  };
+}
+
+function hydrateSession(
+  session: ChatSession,
+  store: AdminStoreState
+): ChatSession {
+  const linkedLead = session.leadId
+    ? store.leads.get(session.leadId)
+    : undefined;
+  if (!linkedLead) return session;
+  return {
+    ...session,
+    leadInternalId: session.leadInternalId || linkedLead.internalId,
+    userName: session.userName || linkedLead.name,
+    userEmail: session.userEmail || linkedLead.email,
+    userPhone: session.userPhone || linkedLead.phone,
+    usage: session.usage || linkedLead.usage,
+    budget: session.budget || linkedLead.budget,
+    brand: session.brand || linkedLead.brand,
+    userType: session.userType || linkedLead.userType,
+    giftRecipient: session.giftRecipient || linkedLead.giftRecipient,
+    giftAccessories: session.giftAccessories || linkedLead.giftAccessories,
+    compared: session.compared ?? linkedLead.compared,
+    comparedNotebooks:
+      session.comparedNotebooks ?? linkedLead.comparedNotebooks,
+    recommendations: session.recommendations || linkedLead.recommendations,
+  };
+}
+
 export function resetAdminStore(): void {
   globalForAdmin.__notematchAdminStore = {
     leads: new Map(),
@@ -100,6 +149,8 @@ export function createOrUpdateFormLead(input: {
   userType?: string;
   giftRecipient?: string;
   giftAccessories?: string[];
+  compared?: boolean;
+  comparedNotebooks?: string[];
   recommendations?: RecommendedNotebookSummary[];
   chatRequested?: boolean;
   chatSessionId?: string;
@@ -111,6 +162,7 @@ export function createOrUpdateFormLead(input: {
 
   const record: FormLeadRecord = {
     id: input.id,
+    internalId: existing?.internalId ?? nextInternalLeadId(store),
     name: input.name ?? existing?.name,
     email: input.email ?? existing?.email,
     phone: input.phone ?? existing?.phone,
@@ -120,6 +172,9 @@ export function createOrUpdateFormLead(input: {
     userType: input.userType ?? existing?.userType,
     giftRecipient: input.giftRecipient ?? existing?.giftRecipient,
     giftAccessories: input.giftAccessories ?? existing?.giftAccessories,
+    compared: input.compared ?? existing?.compared ?? false,
+    comparedNotebooks:
+      input.comparedNotebooks ?? existing?.comparedNotebooks ?? [],
     recommendations: input.recommendations ?? existing?.recommendations,
     chatRequested: input.chatRequested ?? existing?.chatRequested ?? false,
     chatSessionId: input.chatSessionId ?? existing?.chatSessionId,
@@ -132,21 +187,23 @@ export function createOrUpdateFormLead(input: {
   return record;
 }
 
+export function getFormLead(leadId: string): FormLeadRecord | null {
+  const store = getStore();
+  const direct = store.leads.get(leadId);
+  if (direct) return hydrateLead(direct, store);
+
+  for (const lead of store.leads.values()) {
+    if (lead.internalId === leadId) {
+      return hydrateLead(lead, store);
+    }
+  }
+  return null;
+}
+
 export function listFormLeads(): FormLeadRecord[] {
   const store = getStore();
   return Array.from(store.leads.values())
-    .map((lead) => {
-      const linkedChat = lead.chatSessionId
-        ? store.chats.get(lead.chatSessionId)
-        : undefined;
-      return {
-        ...lead,
-        name: lead.name || linkedChat?.userName,
-        email: lead.email || linkedChat?.userEmail,
-        phone: lead.phone || linkedChat?.userPhone,
-        chatHistory: linkedChat ? linkedChat.messages : lead.chatHistory,
-      };
-    })
+    .map((lead) => hydrateLead(lead, store))
     .sort(
       (a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -156,6 +213,7 @@ export function listFormLeads(): FormLeadRecord[] {
 export function createOrUpdateChatSession(input: {
   id: string;
   leadId?: string;
+  leadInternalId?: string;
   userName?: string;
   userEmail?: string;
   userPhone?: string;
@@ -165,6 +223,8 @@ export function createOrUpdateChatSession(input: {
   userType?: string;
   giftRecipient?: string;
   giftAccessories?: string[];
+  compared?: boolean;
+  comparedNotebooks?: string[];
   recommendations?: RecommendedNotebookSummary[];
   status?: ChatSessionStatus;
   messages?: ChatMessage[];
@@ -188,6 +248,10 @@ export function createOrUpdateChatSession(input: {
   const session: ChatSession = {
     id: input.id,
     leadId: input.leadId ?? existing?.leadId,
+    leadInternalId:
+      input.leadInternalId ??
+      existing?.leadInternalId ??
+      linkedLead?.internalId,
     userName: input.userName ?? existing?.userName ?? linkedLead?.name,
     userEmail: input.userEmail ?? existing?.userEmail ?? linkedLead?.email,
     userPhone: input.userPhone ?? existing?.userPhone ?? linkedLead?.phone,
@@ -203,6 +267,11 @@ export function createOrUpdateChatSession(input: {
       input.giftAccessories ??
       existing?.giftAccessories ??
       linkedLead?.giftAccessories,
+    compared: input.compared ?? existing?.compared ?? linkedLead?.compared,
+    comparedNotebooks:
+      input.comparedNotebooks ??
+      existing?.comparedNotebooks ??
+      linkedLead?.comparedNotebooks,
     recommendations:
       input.recommendations ??
       existing?.recommendations ??
@@ -222,7 +291,9 @@ export function createOrUpdateChatSession(input: {
 }
 
 export function getChatSession(sessionId: string): ChatSession | null {
-  return getStore().chats.get(sessionId) ?? null;
+  const store = getStore();
+  const session = store.chats.get(sessionId);
+  return session ? hydrateSession(session, store) : null;
 }
 
 export function joinChatSession(
@@ -254,7 +325,7 @@ export function joinChatSession(
 
   store.chats.set(sessionId, updated);
   writeToDisk(store);
-  return updated;
+  return hydrateSession(updated, store);
 }
 
 export function addOperatorMessage(
@@ -285,7 +356,7 @@ export function addOperatorMessage(
 
   store.chats.set(sessionId, updated);
   writeToDisk(store);
-  return updated;
+  return hydrateSession(updated, store);
 }
 
 export function finishChatSession(sessionId: string): ChatSession | null {
@@ -303,7 +374,7 @@ export function finishChatSession(sessionId: string): ChatSession | null {
 
   store.chats.set(sessionId, updated);
   writeToDisk(store);
-  return updated;
+  return hydrateSession(updated, store);
 }
 
 export function getChatControlStats(): {
@@ -316,25 +387,7 @@ export function getChatControlStats(): {
 } {
   const store = getStore();
   const sessions = Array.from(store.chats.values())
-    .map((session) => {
-      const linkedLead = session.leadId
-        ? store.leads.get(session.leadId)
-        : undefined;
-      if (!linkedLead) return session;
-      return {
-        ...session,
-        userName: session.userName || linkedLead.name,
-        userEmail: session.userEmail || linkedLead.email,
-        userPhone: session.userPhone || linkedLead.phone,
-        usage: session.usage || linkedLead.usage,
-        budget: session.budget || linkedLead.budget,
-        brand: session.brand || linkedLead.brand,
-        userType: session.userType || linkedLead.userType,
-        giftRecipient: session.giftRecipient || linkedLead.giftRecipient,
-        giftAccessories: session.giftAccessories || linkedLead.giftAccessories,
-        recommendations: session.recommendations || linkedLead.recommendations,
-      };
-    })
+    .map((session) => hydrateSession(session, store))
     .sort(
       (a, b) =>
         new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()

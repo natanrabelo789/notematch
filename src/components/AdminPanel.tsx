@@ -1,6 +1,8 @@
 "use client";
 
+import { getPartnerAffiliateUrl } from "@/lib/affiliate";
 import type { ChatSession, FormLeadRecord } from "@/lib/types";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 interface ChatStats {
@@ -201,7 +203,37 @@ export default function AdminPanel() {
                   }}
                 >
                   <div>
-                    <strong>Uso: {lead.usage || "Não informado"}</strong>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        flexWrap: "wrap",
+                        marginBottom: "4px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: "0.8rem",
+                          fontWeight: 700,
+                          padding: "2px 8px",
+                          borderRadius: "999px",
+                          background: "var(--color-secondary)",
+                        }}
+                      >
+                        {lead.internalId}
+                      </span>
+                      <strong>
+                        {lead.name
+                          ? lead.name
+                          : lead.userType === "gift"
+                            ? `Presente${lead.giftRecipient ? ` para ${lead.giftRecipient}` : ""}`
+                            : "Cliente (uso próprio)"}
+                      </strong>
+                    </div>
+                    <div>
+                      <strong>Uso:</strong> {lead.usage || "Não informado"}
+                    </div>
                     <div
                       style={{
                         fontSize: "0.9rem",
@@ -211,36 +243,66 @@ export default function AdminPanel() {
                     >
                       Orçamento: {lead.budget || "Não informado"}
                       {lead.brand ? ` · Marca: ${lead.brand}` : ""}
-                      {lead.name ? ` · Nome: ${lead.name}` : ""}
                       {lead.email ? ` · E-mail: ${lead.email}` : ""}
                       {lead.phone ? ` · Telefone: ${lead.phone}` : ""}
                     </div>
                     <div
                       style={{
                         fontSize: "0.85rem",
-                        marginTop: "6px",
-                        fontWeight: 600,
+                        color: "var(--color-text-secondary)",
+                        marginTop: "4px",
                       }}
                     >
-                      Solicitou ajuda no chat:{" "}
-                      {lead.chatRequested ? "Sim" : "Não"}
+                      <strong>Apresentado:</strong>{" "}
+                      {lead.recommendations && lead.recommendations.length > 0
+                        ? lead.recommendations.map((r) => r.name).join(", ")
+                        : "Nenhum modelo"}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "0.85rem",
+                        marginTop: "6px",
+                        fontWeight: 600,
+                        display: "flex",
+                        gap: "12px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span>
+                        Fez comparação:{" "}
+                        {lead.compared
+                          ? `Sim (${lead.comparedNotebooks?.join(" vs ") || "2 modelos"})`
+                          : "Não"}
+                      </span>
+                      <span>
+                        Solicitou ajuda no chat:{" "}
+                        {lead.chatRequested ? "Sim" : "Não"}
+                      </span>
                     </div>
                   </div>
-                  {lead.chatRequested && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-small"
-                      onClick={() =>
-                        setSelectedLeadId(
-                          selectedLeadId === lead.id ? null : lead.id
-                        )
-                      }
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <Link
+                      href={`/admin/leads/${lead.id}`}
+                      className="btn btn-primary btn-small"
                     >
-                      {selectedLeadId === lead.id
-                        ? "Ocultar transcrição"
-                        : "Ver transcrição"}
-                    </button>
-                  )}
+                      Abrir página do lead
+                    </Link>
+                    {lead.chatRequested && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-small"
+                        onClick={() =>
+                          setSelectedLeadId(
+                            selectedLeadId === lead.id ? null : lead.id
+                          )
+                        }
+                      >
+                        {selectedLeadId === lead.id
+                          ? "Ocultar transcrição"
+                          : "Ver transcrição"}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {selectedLead?.id === lead.id && (
@@ -413,7 +475,32 @@ export default function AdminPanel() {
                     fontSize: "0.9rem",
                   }}
                 >
-                  <strong>Informações do Lead</strong>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "8px",
+                    }}
+                  >
+                    <strong>Informações do Lead (Operador)</strong>
+                    <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                      {selectedSession.leadInternalId && (
+                        <span style={{ fontSize: "0.8rem", fontWeight: 700 }}>
+                          {selectedSession.leadInternalId}
+                        </span>
+                      )}
+                      {selectedSession.leadId && (
+                        <Link
+                          href={`/admin/leads/${selectedSession.leadId}`}
+                          className="btn btn-secondary btn-small"
+                        >
+                          Página do lead
+                        </Link>
+                      )}
+                    </div>
+                  </div>
                   <div>
                     <strong>Uso:</strong>{" "}
                     {selectedSession.usage || "Não informado"}
@@ -438,6 +525,12 @@ export default function AdminPanel() {
                         : ""}
                     </div>
                   )}
+                  <div>
+                    <strong>Fez comparação:</strong>{" "}
+                    {selectedSession.compared
+                      ? `Sim (${selectedSession.comparedNotebooks?.join(" vs ") || "2 modelos"})`
+                      : "Não"}
+                  </div>
                   {(selectedSession.userName ||
                     selectedSession.userEmail ||
                     selectedSession.userPhone) && (
@@ -454,16 +547,37 @@ export default function AdminPanel() {
                   )}
                   {selectedSession.recommendations &&
                     selectedSession.recommendations.length > 0 && (
-                      <div style={{ marginTop: "4px" }}>
-                        <strong>Recomendações do sistema:</strong>
-                        <ul style={{ margin: "4px 0 0 18px", padding: 0 }}>
-                          {selectedSession.recommendations.map((rec, i) => (
-                            <li key={`${rec.name}-${i}`}>
+                      <div style={{ marginTop: "4px", display: "grid", gap: "6px" }}>
+                        <strong>Recomendações apresentadas:</strong>
+                        {selectedSession.recommendations.map((rec, i) => (
+                          <div
+                            key={`${rec.name}-${i}`}
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: "8px",
+                              flexWrap: "wrap",
+                              padding: "6px 8px",
+                              border: "1px solid var(--color-card-border)",
+                              borderRadius: "6px",
+                              background: "var(--color-background)",
+                            }}
+                          >
+                            <div style={{ flex: "1 1 200px" }}>
                               <strong>{rec.name}</strong> ({rec.brand}) —{" "}
                               {rec.reason}
-                            </li>
-                          ))}
-                        </ul>
+                            </div>
+                            <a
+                              href={getPartnerAffiliateUrl(rec)}
+                              target="_blank"
+                              rel="noopener noreferrer sponsored"
+                              className="btn btn-primary btn-small"
+                            >
+                              Comprar no parceiro
+                            </a>
+                          </div>
+                        ))}
                       </div>
                     )}
                 </div>

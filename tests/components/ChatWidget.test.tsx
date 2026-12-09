@@ -72,26 +72,34 @@ describe("ChatWidget", () => {
     expect(container.querySelector(".chat-window")).not.toBeInTheDocument();
   });
 
-  it("unlocks, opens, and displays form context and recommendation reasons when triggered from results", async () => {
+  it("unlocks, opens, and sends form context and recommendations to admin while keeping customer greeting concise", async () => {
     const { container } = render(<ChatWidget />);
 
     act(() => {
       openChatWidget({
+        formLeadId: "lead-test-1",
         formData: {
           usage: "jogos pesados",
           budgetRange: "4000-6000",
           brand: "Lenovo",
         },
         budgetLabel: "de R$ 4.000 a R$ 6.000",
+        compared: true,
+        comparedNotebooks: ["Lenovo LOQ 15", "Acer Nitro V15"],
         recommendations: recommendationPayload.recommendations,
       });
     });
     await flush(400);
 
     expect(container.querySelector(".chat-window")).toHaveClass("active");
-    expect(screen.getByText(/jogos pesados/i)).toBeInTheDocument();
-    expect(screen.getByText(/Lenovo LOQ 15/i)).toBeInTheDocument();
-    expect(screen.getByText(/Boa porta de entrada para games\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Vi que você acabou de receber suas recomendações/i)
+    ).toBeInTheDocument();
+
+    const adminChatCall = fetchMock.mock.calls.find(
+      ([url]) => url === "/api/admin/chats"
+    );
+    expect(adminChatCall).toBeTruthy();
   });
 
   it("opens and closes when the floating button is toggled after unlocking", async () => {

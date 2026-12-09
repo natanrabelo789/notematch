@@ -5,6 +5,7 @@ import ComparisonModal from "@/components/ComparisonModal";
 import NotebookForm, { type FinderFormData } from "@/components/NotebookForm";
 import ResultsList from "@/components/ResultsList";
 import { openChatWidget } from "@/components/ChatWidget";
+import { getPartnerAffiliateUrl } from "@/lib/affiliate";
 import type {
   ComparedNotebook,
   Notebook,
@@ -26,12 +27,14 @@ export default function FinderSection() {
     []
   );
   const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [comparedNotebooks, setComparedNotebooks] = useState<string[]>([]);
   const [usageError, setUsageError] = useState("");
 
   async function handleSubmit(data: FinderFormData) {
     setLoading(true);
     setShowResults(false);
     setCompareSelection([]);
+    setComparedNotebooks([]);
     setUsageError("");
 
     try {
@@ -85,7 +88,10 @@ export default function FinderSection() {
             name: nb.name,
             brand: nb.brand,
             reason: nb.reason,
+            affiliateUrl: getPartnerAffiliateUrl(nb),
           })),
+          compared: false,
+          comparedNotebooks: [],
           chatRequested: false,
         }),
       }).catch(() => {});
@@ -128,6 +134,19 @@ export default function FinderSection() {
       alert("Selecione pelo menos 2 notebooks para comparar.");
       return;
     }
+    const comparedNames = compareSelection.map((n) => n.name);
+    setComparedNotebooks(comparedNames);
+    if (formLeadId) {
+      fetch("/api/admin/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: formLeadId,
+          compared: true,
+          comparedNotebooks: comparedNames,
+        }),
+      }).catch(() => {});
+    }
     setComparisonOpen(true);
     document.body.style.overflow = "hidden";
   }
@@ -144,6 +163,8 @@ export default function FinderSection() {
       formData: formSnapshot,
       budgetLabel,
       interpretation,
+      compared: comparedNotebooks.length >= 2,
+      comparedNotebooks,
       recommendations,
     });
   }
