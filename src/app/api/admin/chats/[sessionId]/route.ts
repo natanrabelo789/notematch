@@ -6,6 +6,8 @@ import {
   joinChatSession,
 } from "@/lib/adminStore";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(
   _request: Request,
   context: { params: Promise<{ sessionId: string }> }

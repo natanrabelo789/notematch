@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createOrUpdateFormLead, listFormLeads } from "@/lib/adminStore";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   return NextResponse.json({ leads: listFormLeads() });
 }

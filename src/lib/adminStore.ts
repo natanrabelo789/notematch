@@ -1,8 +1,12 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type {
   ChatMessage,
   ChatSession,
   ChatSessionStatus,
   FormLeadRecord,
+  RecommendedNotebookSummary,
 } from "./types";
 
 interface AdminStoreState {
@@ -10,11 +14,58 @@ interface AdminStoreState {
   chats: Map<string, ChatSession>;
 }
 
+interface SerializedAdminStore {
+  leads: Array<[string, FormLeadRecord]>;
+  chats: Array<[string, ChatSession]>;
+}
+
+const STORE_FILE = path.join(os.tmpdir(), "notematch-admin-store.json");
+
 const globalForAdmin = globalThis as unknown as {
   __notematchAdminStore?: AdminStoreState;
 };
 
+function shouldPersistToDisk(): boolean {
+  return !process.env.VITEST;
+}
+
+function readFromDisk(): AdminStoreState | null {
+  if (!shouldPersistToDisk()) return null;
+  try {
+    if (!fs.existsSync(STORE_FILE)) return null;
+    const raw = fs.readFileSync(STORE_FILE, "utf8");
+    if (!raw.trim()) return null;
+    const parsed = JSON.parse(raw) as SerializedAdminStore;
+    return {
+      leads: new Map(Array.isArray(parsed.leads) ? parsed.leads : []),
+      chats: new Map(Array.isArray(parsed.chats) ? parsed.chats : []),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeToDisk(state: AdminStoreState): void {
+  if (!shouldPersistToDisk()) return;
+  try {
+    const payload: SerializedAdminStore = {
+      leads: Array.from(state.leads.entries()),
+      chats: Array.from(state.chats.entries()),
+    };
+    const tempFile = `${STORE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tempFile, JSON.stringify(payload), "utf8");
+    fs.renameSync(tempFile, STORE_FILE);
+  } catch {
+    // fallback silently if disk write is unavailable
+  }
+}
+
 function getStore(): AdminStoreState {
+  const fromDisk = readFromDisk();
+  if (fromDisk) {
+    globalForAdmin.__notematchAdminStore = fromDisk;
+    return fromDisk;
+  }
   if (!globalForAdmin.__notematchAdminStore) {
     globalForAdmin.__notematchAdminStore = {
       leads: new Map(),
@@ -29,6 +80,13 @@ export function resetAdminStore(): void {
     leads: new Map(),
     chats: new Map(),
   };
+  if (shouldPersistToDisk()) {
+    try {
+      if (fs.existsSync(STORE_FILE)) fs.unlinkSync(STORE_FILE);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 export function createOrUpdateFormLead(input: {
@@ -39,6 +97,10 @@ export function createOrUpdateFormLead(input: {
   usage?: string;
   budget?: string;
   brand?: string;
+  userType?: string;
+  giftRecipient?: string;
+  giftAccessories?: string[];
+  recommendations?: RecommendedNotebookSummary[];
   chatRequested?: boolean;
   chatSessionId?: string;
   chatHistory?: ChatMessage[];
@@ -55,6 +117,10 @@ export function createOrUpdateFormLead(input: {
     usage: input.usage ?? existing?.usage ?? "",
     budget: input.budget ?? existing?.budget ?? "",
     brand: input.brand ?? existing?.brand,
+    userType: input.userType ?? existing?.userType,
+    giftRecipient: input.giftRecipient ?? existing?.giftRecipient,
+    giftAccessories: input.giftAccessories ?? existing?.giftAccessories,
+    recommendations: input.recommendations ?? existing?.recommendations,
     chatRequested: input.chatRequested ?? existing?.chatRequested ?? false,
     chatSessionId: input.chatSessionId ?? existing?.chatSessionId,
     chatHistory: input.chatHistory ?? existing?.chatHistory ?? [],
@@ -62,6 +128,7 @@ export function createOrUpdateFormLead(input: {
   };
 
   store.leads.set(input.id, record);
+  writeToDisk(store);
   return record;
 }
 
@@ -74,6 +141,9 @@ export function listFormLeads(): FormLeadRecord[] {
         : undefined;
       return {
         ...lead,
+        name: lead.name || linkedChat?.userName,
+        email: lead.email || linkedChat?.userEmail,
+        phone: lead.phone || linkedChat?.userPhone,
         chatHistory: linkedChat ? linkedChat.messages : lead.chatHistory,
       };
     })
@@ -88,15 +158,24 @@ export function createOrUpdateChatSession(input: {
   leadId?: string;
   userName?: string;
   userEmail?: string;
+  userPhone?: string;
   usage?: string;
   budget?: string;
   brand?: string;
+  userType?: string;
+  giftRecipient?: string;
+  giftAccessories?: string[];
+  recommendations?: RecommendedNotebookSummary[];
   status?: ChatSessionStatus;
   messages?: ChatMessage[];
   appendMessage?: ChatMessage;
 }): ChatSession {
   const store = getStore();
   const existing = store.chats.get(input.id);
+  const linkedLead =
+    input.leadId || existing?.leadId
+      ? store.leads.get((input.leadId || existing?.leadId)!)
+      : undefined;
   const now = new Date().toISOString();
 
   let messages = existing?.messages ?? [];
@@ -109,11 +188,25 @@ export function createOrUpdateChatSession(input: {
   const session: ChatSession = {
     id: input.id,
     leadId: input.leadId ?? existing?.leadId,
-    userName: input.userName ?? existing?.userName,
-    userEmail: input.userEmail ?? existing?.userEmail,
-    usage: input.usage ?? existing?.usage ?? "",
-    budget: input.budget ?? existing?.budget ?? "",
-    brand: input.brand ?? existing?.brand,
+    userName: input.userName ?? existing?.userName ?? linkedLead?.name,
+    userEmail: input.userEmail ?? existing?.userEmail ?? linkedLead?.email,
+    userPhone: input.userPhone ?? existing?.userPhone ?? linkedLead?.phone,
+    usage: input.usage ?? existing?.usage ?? linkedLead?.usage ?? "",
+    budget: input.budget ?? existing?.budget ?? linkedLead?.budget ?? "",
+    brand: input.brand ?? existing?.brand ?? linkedLead?.brand,
+    userType: input.userType ?? existing?.userType ?? linkedLead?.userType,
+    giftRecipient:
+      input.giftRecipient ??
+      existing?.giftRecipient ??
+      linkedLead?.giftRecipient,
+    giftAccessories:
+      input.giftAccessories ??
+      existing?.giftAccessories ??
+      linkedLead?.giftAccessories,
+    recommendations:
+      input.recommendations ??
+      existing?.recommendations ??
+      linkedLead?.recommendations,
     status: input.status ?? existing?.status ?? "waiting",
     operatorJoined: existing?.operatorJoined ?? false,
     operatorName: existing?.operatorName,
@@ -124,6 +217,7 @@ export function createOrUpdateChatSession(input: {
   };
 
   store.chats.set(input.id, session);
+  writeToDisk(store);
   return session;
 }
 
@@ -159,6 +253,7 @@ export function joinChatSession(
   };
 
   store.chats.set(sessionId, updated);
+  writeToDisk(store);
   return updated;
 }
 
@@ -189,6 +284,7 @@ export function addOperatorMessage(
   };
 
   store.chats.set(sessionId, updated);
+  writeToDisk(store);
   return updated;
 }
 
@@ -206,6 +302,7 @@ export function finishChatSession(sessionId: string): ChatSession | null {
   };
 
   store.chats.set(sessionId, updated);
+  writeToDisk(store);
   return updated;
 }
 
@@ -218,9 +315,30 @@ export function getChatControlStats(): {
   sessions: ChatSession[];
 } {
   const store = getStore();
-  const sessions = Array.from(store.chats.values()).sort(
-    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-  );
+  const sessions = Array.from(store.chats.values())
+    .map((session) => {
+      const linkedLead = session.leadId
+        ? store.leads.get(session.leadId)
+        : undefined;
+      if (!linkedLead) return session;
+      return {
+        ...session,
+        userName: session.userName || linkedLead.name,
+        userEmail: session.userEmail || linkedLead.email,
+        userPhone: session.userPhone || linkedLead.phone,
+        usage: session.usage || linkedLead.usage,
+        budget: session.budget || linkedLead.budget,
+        brand: session.brand || linkedLead.brand,
+        userType: session.userType || linkedLead.userType,
+        giftRecipient: session.giftRecipient || linkedLead.giftRecipient,
+        giftAccessories: session.giftAccessories || linkedLead.giftAccessories,
+        recommendations: session.recommendations || linkedLead.recommendations,
+      };
+    })
+    .sort(
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    );
 
   const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
   let active = 0;

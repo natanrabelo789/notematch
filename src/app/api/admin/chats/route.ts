@@ -4,6 +4,8 @@ import {
   getChatControlStats,
 } from "@/lib/adminStore";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   return NextResponse.json(getChatControlStats());
 }
