@@ -12,7 +12,7 @@ import type { Notebook } from "@/lib/types";
 //   prices may only be shown if served by Amazon via a Special Link or obtained via
 //   the Creators API / PA API. The catalog still keeps `price`/`priceValue` fields
 //   for future PA API integration, but they are intentionally not displayed.
-// - When PA API/Creators API is wired up, render <PriceDisclaimer updatedAt={...} />
+// - When PA API/Creators API is integrated, render <PriceDisclaimer updatedAt={...} />
 //   immediately adjacent to each price (see src/components/PriceDisclaimer.tsx).
 // - When Amazon Special Links are added to each recommendation, render
 //   <AffiliateDisclosure /> here, immediately adjacent to the link, per
@@ -46,45 +46,42 @@ export default function ResultsList({
 
   const introText =
     recommendations.length > 0
-      ? `Selecionamos ${recommendations.length} ${recommendations.length > 1 ? "modelos compatíveis" : "modelo compatível"} com o seu cenário de uso e orçamento (${budgetLabel}).`
+      ? `Selecionamos ${recommendations.length} ${
+          recommendations.length > 1
+            ? "modelos compatíveis"
+            : "modelo compatível"
+        } com o seu cenário de uso e orçamento (${budgetLabel}).`
       : `Não encontramos um modelo que atenda bem a esse perfil dentro da faixa ${budgetLabel}.`;
 
   return (
-    <div className="results active">
-      <div style={{ marginBottom: "var(--space-24)" }}>
-        <h2 style={{ color: "var(--color-text)", marginBottom: "var(--space-12)" }}>
-          {title}
-        </h2>
-        <p style={{ color: "var(--color-text-secondary)" }}>
+    <section id="recomendacoes" className="nm-results-section">
+      <div className="nm-results-header">
+        <div className="nm-results-title-row">
+          <h2 className="nm-results-title">{title}</h2>
+          {/* Site-wide Associates disclosure duplicated near the recommendations
+              list (FTC/Amazon placement requirement). Keep wording consistent
+              with src/components/Footer.tsx. */}
+          <span className="nm-results-disclosure">
+            Como associado da Amazon, podemos receber comissão por compras
+            qualificadas.
+          </span>
+        </div>
+        <p className="nm-results-intro tabular-nums">
           {introText}
           {userType === "gift" && giftAccessories.length > 0 && (
             <>
               <br />
-              <strong>Acessórios desejados:</strong> {giftAccessories.join(", ")}.
+              <strong>Acessórios desejados:</strong>{" "}
+              {giftAccessories.join(", ")}.
             </>
           )}
-        </p>
-        {/* Site-wide Associates disclosure duplicated near the recommendations
-            list (FTC/Amazon placement requirement). Keep wording consistent
-            with src/components/Footer.tsx. */}
-        <p
-          style={{
-            fontSize: ".8rem",
-            color: "var(--color-text-secondary)",
-            margin: "var(--space-12) 0 0",
-          }}
-        >
-          Como associado da Amazon, podemos receber comissão por compras
-          qualificadas.
         </p>
       </div>
 
       {recommendations.length === 0 ? (
-        <div className="result-card">
-          <div className="result-title" style={{ fontSize: "1.25rem" }}>
-            Nenhum modelo ideal nessa faixa
-          </div>
-          <p className="result-description">
+        <div className="nm-rec-card">
+          <h3 className="nm-rec-title">Nenhum modelo ideal nessa faixa</h3>
+          <p className="nm-rec-desc">
             Não encontramos um modelo que atenda bem a esse perfil dentro dessa
             faixa. Podemos sugerir ajustes de expectativa, prioridades técnicas
             ou alternativas equivalentes.
@@ -208,33 +205,35 @@ export default function ResultsList({
         })
       )}
 
-      {userType === "gift" && giftAccessories.length > 0 && recommendations.length > 0 && (
-        <div className="result-card">
-          <div className="result-title" style={{ fontSize: "1.2rem" }}>
-            Acessórios para complementar o presente
-          </div>
-          <p className="result-description">
-            Você indicou estes itens extras:{" "}
-            <strong>{giftAccessories.join(", ")}</strong>.
-          </p>
-          <div className="recommendation-reason">
-            <h4>Sugestão</h4>
-            <p style={{ color: "var(--color-text-secondary)", margin: 0 }}>
-              Considere esses itens para montar um conjunto mais completo de
-              acordo com o perfil de uso de quem vai receber.
+      {userType === "gift" &&
+        giftAccessories.length > 0 &&
+        recommendations.length > 0 && (
+          <div className="nm-rec-card" style={{ marginTop: "24px" }}>
+            <h3 className="nm-rec-title">
+              Acessórios para complementar o presente
+            </h3>
+            <p className="nm-rec-desc">
+              Você indicou estes itens extras:{" "}
+              <strong>{giftAccessories.join(", ")}</strong>.
             </p>
+            <div className="nm-why-box">
+              <p className="nm-why-label">Sugestão</p>
+              <p className="nm-why-text">
+                Considere esses itens para montar um conjunto mais completo de
+                acordo com o perfil de uso de quem vai receber.
+              </p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
       {recommendations.length > 0 && (
-        <div style={{ marginTop: "var(--space-24)" }}>
+        <div style={{ marginTop: "24px" }}>
           <ChatCtaInline
             description="Quer entender qual dessas recomendações faz mais sentido para o seu perfil? Tire suas dúvidas com a gente."
             onOpenChat={onOpenChat}
           />
         </div>
       )}
-    </div>
+    </section>
   );
 }

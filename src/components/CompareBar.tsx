@@ -18,37 +18,42 @@ export default function CompareBar({
   if (selected.length === 0) return null;
 
   return (
-    <div className="compare-section active">
-      <div className="compare-bar">
-        <div className="compare-items">
+    <div className="nm-compare-bar-wrap">
+      <div className="nm-compare-bar">
+        <div className="nm-compare-chips">
           {selected.map((nb) => (
-            <div key={nb.index} className="compare-chip">
+            <span key={nb.index} className="nm-compare-chip">
               <span>{nb.name}</span>
               <button
                 type="button"
-                className="compare-chip-remove"
+                className="nm-compare-chip-remove"
                 onClick={() => onRemove(nb.index)}
                 aria-label={`Remover ${nb.name}`}
               >
-                &times;
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  close
+                </span>
               </button>
-            </div>
+            </span>
           ))}
         </div>
-        <div className="compare-actions">
+        <div className="nm-compare-actions">
           <button
             type="button"
-            className="btn btn-secondary btn-small"
+            className="nm-btn-secondary"
             onClick={onClear}
           >
             Limpar
           </button>
           <button
             type="button"
-            className="btn btn-primary btn-small"
+            className="nm-btn-primary nm-btn-sm tabular-nums"
             onClick={onCompare}
           >
-            Comparar ({selected.length})
+            <span className="material-symbols-outlined" aria-hidden="true">
+              compare_arrows
+            </span>
+            <span>Comparar ({selected.length})</span>
           </button>
         </div>
       </div>
