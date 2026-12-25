@@ -14,6 +14,7 @@ export interface Notebook {
   id: string;
   name: string;
   brand: string;
+  affiliateUrl?: string;
   /**
    * Reference price label (e.g. "R$ 2.499").
    *
@@ -76,11 +77,13 @@ export interface RecommendedNotebookSummary {
   name: string;
   brand: string;
   reason: string;
+  affiliateUrl?: string;
 }
 
 export interface ChatSession {
   id: string;
   leadId?: string;
+  leadInternalId?: string;
   userName?: string;
   userEmail?: string;
   userPhone?: string;
@@ -90,6 +93,8 @@ export interface ChatSession {
   userType?: string;
   giftRecipient?: string;
   giftAccessories?: string[];
+  compared?: boolean;
+  comparedNotebooks?: string[];
   recommendations?: RecommendedNotebookSummary[];
   status: ChatSessionStatus;
   operatorJoined: boolean;
@@ -102,6 +107,7 @@ export interface ChatSession {
 
 export interface FormLeadRecord {
   id: string;
+  internalId: string;
   name?: string;
   email?: string;
   phone?: string;
@@ -111,6 +117,8 @@ export interface FormLeadRecord {
   userType?: string;
   giftRecipient?: string;
   giftAccessories?: string[];
+  compared?: boolean;
+  comparedNotebooks?: string[];
   recommendations?: RecommendedNotebookSummary[];
   chatRequested: boolean;
   chatSessionId?: string;
