@@ -52,9 +52,7 @@ function writeToDisk(state: AdminStoreState): void {
       leads: Array.from(state.leads.entries()),
       chats: Array.from(state.chats.entries()),
     };
-    const tempFile = `${STORE_FILE}.${process.pid}.tmp`;
-    fs.writeFileSync(tempFile, JSON.stringify(payload), "utf8");
-    fs.renameSync(tempFile, STORE_FILE);
+    fs.writeFileSync(STORE_FILE, JSON.stringify(payload), "utf8");
   } catch {
     // fallback silently if disk write is unavailable
   }

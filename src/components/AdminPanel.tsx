@@ -3,7 +3,7 @@
 import { getPartnerAffiliateUrl } from "@/lib/affiliate";
 import type { ChatSession, FormLeadRecord } from "@/lib/types";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface ChatStats {
   active: number;
@@ -18,7 +18,13 @@ const STATUS_LABEL: Record<ChatSession["status"], string> = {
 };
 
 export default function AdminPanel() {
-  const [tab, setTab] = useState<"leads" | "chats">("leads");
+  const [tab, setTab] = useState<"leads" | "chats">(() => {
+    if (typeof window !== "undefined") {
+      const saved = window.sessionStorage.getItem("notematch_admin_tab");
+      if (saved === "leads" || saved === "chats") return saved;
+    }
+    return "leads";
+  });
   const [leads, setLeads] = useState<FormLeadRecord[]>([]);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [stats, setStats] = useState<ChatStats>({
@@ -28,18 +34,44 @@ export default function AdminPanel() {
   });
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
-    null
+    () => {
+      if (typeof window !== "undefined") {
+        return window.sessionStorage.getItem("notematch_admin_selected_session");
+      }
+      return null;
+    }
   );
   const [operatorName, setOperatorName] = useState("Especialista");
   const [operatorInput, setOperatorInput] = useState("");
   const [loadingAction, setLoadingAction] = useState(false);
+  const latestRequestIdRef = useRef(0);
+
+  function selectTab(nextTab: "leads" | "chats") {
+    setTab(nextTab);
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem("notematch_admin_tab", nextTab);
+    }
+  }
+
+  function selectSession(sessionId: string) {
+    setSelectedSessionId(sessionId);
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem(
+        "notematch_admin_selected_session",
+        sessionId
+      );
+    }
+  }
 
   const fetchData = useCallback(async () => {
+    const requestId = ++latestRequestIdRef.current;
     try {
       const [leadsRes, chatsRes] = await Promise.all([
         fetch("/api/admin/leads", { cache: "no-store" }),
         fetch("/api/admin/chats", { cache: "no-store" }),
       ]);
+      if (requestId !== latestRequestIdRef.current) return;
+
       if (leadsRes.ok) {
         const leadsData = (await leadsRes.json()) as {
           leads: FormLeadRecord[];
@@ -167,7 +199,7 @@ export default function AdminPanel() {
           role="tab"
           aria-selected={tab === "leads"}
           className={`btn ${tab === "leads" ? "btn-primary" : "btn-secondary"}`}
-          onClick={() => setTab("leads")}
+          onClick={() => selectTab("leads")}
         >
           Leads do Formulário ({leads.length})
         </button>
@@ -176,7 +208,7 @@ export default function AdminPanel() {
           role="tab"
           aria-selected={tab === "chats"}
           className={`btn ${tab === "chats" ? "btn-primary" : "btn-secondary"}`}
-          onClick={() => setTab("chats")}
+          onClick={() => selectTab("chats")}
         >
           Controle do Chat ({sessions.length})
         </button>
@@ -382,7 +414,7 @@ export default function AdminPanel() {
                         ? "var(--color-primary)"
                         : undefined,
                   }}
-                  onClick={() => setSelectedSessionId(session.id)}
+                  onClick={() => selectSession(session.id)}
                 >
                   <div
                     style={{
